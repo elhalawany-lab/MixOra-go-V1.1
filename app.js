@@ -2,7 +2,7 @@
 'use strict';
 
 // ---------- constants ----------
-const DB_NAME = 'mixora-go', DB_VER = 4;
+const DB_NAME = 'mixora-go', DB_VER = 5; // 5: add plants+moisture stores for v1.1 installs (was 4)
 const KGCM2_PER_MPA = 10.1971621, KN_PER_TON = 9.80665;
 const SYNC_FILE_APP = 'mixora-sync', SYNC_FILE_VER = 1;
 const BACKUP_FILE_APP = 'mixora-backup', BACKUP_FILE_VER = 1;
