@@ -7,20 +7,31 @@ const KGCM2_PER_MPA = 10.1971621, KN_PER_TON = 9.80665;
 const SYNC_FILE_APP = 'mixora-sync', SYNC_FILE_VER = 1;
 const BACKUP_FILE_APP = 'mixora-backup', BACKUP_FILE_VER = 1;
 const TABLES = ['mixes', 'sets', 'specimens']; // synced with the desktop app
-const LOCAL_TABLES = ['ncrs', 'equipment', 'receiving', 'pours']; // phone-local only, never synced
+const LOCAL_TABLES = ['ncrs', 'equipment', 'receiving', 'pours', 'plants', 'moisture']; // phone-local only, never synced
 const ECP_DEFAULTS = { singleTestMinRatio: 0.90, movingAvgCount: 3, movingAvgMinRatio: 0.95, outlierRatio: 0.85, minSpecimens: 2 };
 const SET_DEFAULTS = {
   lang: 'ar', theme: 'auto', strengthUnit: 'kgcm2', loadUnit: 'ton',
   brandTitle: 'MixOra Go', brandSub: 'QC', accent: '#4f46e5', accent2: '#06b6d4',
   cubesPerSet: 6, m3PerSet: 80, ecp: ECP_DEFAULTS, lastSyncAt: 0, verification: 'unverified',
-  unitsSet: false, backupDays: 0, lastBackupAt: 0, notifOn: false, lastNotifDay: '', ecpUserSet: false, mixerM3: 0.5, sieveBalanceLimit: null
+  unitsSet: false, backupDays: 0, lastBackupAt: 0, notifOn: false, lastNotifDay: '', ecpUserSet: false, mixerM3: 0.5, sieveBalanceLimit: null,
+  matSG: { cement: 3.15, sand: 2.65, g1: 2.68, g2: 2.68, admix: 1.1 }, matSGEst: true,
+  aggAbs: { sand: 1.5, g1: 1.0, g2: 1.0 }, aggAbsEst: true, moistureStaleHours: 4,
+  defAges: '7,28', specShape: 'cube150', specFactor: 1.0, defaultPlantId: null, seededV2: false
 };
 
 // ---------- settings (localStorage) ----------
 let S = loadSettings();
+function mergeSettings(raw) {
+  raw = raw || {};
+  return Object.assign({}, SET_DEFAULTS, raw, {
+    ecp: Object.assign({}, ECP_DEFAULTS, raw.ecp || {}),
+    matSG: Object.assign({}, SET_DEFAULTS.matSG, raw.matSG || {}),
+    aggAbs: Object.assign({}, SET_DEFAULTS.aggAbs, raw.aggAbs || {})
+  });
+}
 function loadSettings() {
   try { const raw = JSON.parse(localStorage.getItem('mixora-go-settings') || '{}');
-    const merged = Object.assign({}, SET_DEFAULTS, raw, { ecp: Object.assign({}, ECP_DEFAULTS, raw.ecp || {}) });
+    const merged = mergeSettings(raw);
     // installs from before the units gate already had units chosen - grandfather them as set
     if (raw.unitsSet == null && (raw.strengthUnit != null || raw.loadUnit != null)) merged.unitsSet = true;
     return merged;
@@ -58,7 +69,7 @@ const STR = {
     ntTitle: 'التنبيهات', ntNote: 'تنبيه محلي بيظهر لما تفتح التطبيق أو يكون شغال في الخلفية. تنبيه مجدول والتطبيق مقفول أو أوفلاين مش مضمون في تطبيقات الويب (مفيش سيرفر إشعارات ومتصفحات كتير مش بتدعم الجدولة المحلية). لذلك قائمة المستحق بتظهر دايمًا أول الشاشة.', ntEnable: 'تفعيل التنبيهات', ntDisable: 'إيقاف التنبيهات', ntOn: 'التنبيهات مفعّلة', ntDenied: 'المتصفح رفض الإذن. غيّره من إعدادات الموقع', ntUnsupported: 'المتصفح ده لا يدعم التنبيهات', ntDueBody: 'مكعبات مستحقة للكسر', ntBackupBody: 'حان وقت النسخة الاحتياطية',
     dueBanner: 'مستحق للكسر', due7: 'كسر 7 أيام', due28: 'كسر 28 يوم', setsWord: 'عينة',
     schedTitle: 'جدول كسر المكعبات', schedNote: 'كل عينة لسه فيها مكعبات 7 أو 28 يوم ما اتكسرتش، مرتبة بتاريخ الاستحقاق. بيتحدث تلقائيًا لما تدخل نتيجة الكسر.', schedNone: 'مفيش مكعبات منتظرة الكسر', schedOver: 'متأخر', schedToday: 'النهارده', schedIn: 'بعد', schedLeft: 'متبقي',
-    aboutVer: 'MixOra Go - نسخة الويب 1.1', brand: 'اسم التطبيق', brandSubT: 'السطر الفرعي', accentT: 'لون التمييز',
+    aboutVer: 'MixOra Go - نسخة الويب 2.0', brand: 'اسم التطبيق', brandSubT: 'السطر الفرعي', accentT: 'لون التمييز',
     logoTitle: 'شعار الشركة في التقرير', logoUpload: 'رفع الشعار', logoClear: 'إزالة الشعار', logoSaved: 'اتحفظ الشعار على الجهاز', logoBad: 'ملف صورة غير صالح',
     logoNote: 'الشعار بيتحفظ على جهازك بس ومش بيترفع لأي سيرفر، وبيظهر في ترويسة التقرير.',
     insufficient: 'بيانات غير كافية', minSpecimens: 'عدد مكعبات غير كافٍ', noGrade: 'الخلطة من غير درجة مستهدفة', cube: 'مكعب',
@@ -72,7 +83,7 @@ const STR = {
     passDefault: 'ضمن حدود افتراضية (مبدئي)', passP: 'ضمن الحدود (مبدئي)', failP: 'تحت الحدود (مبدئي)', pending28: 'بانتظار نتيجة 28 يوم', evalPrelim: 'نتيجة مبدئية استرشادية للمتابعة فقط، مش قبول رسمي. التقييم حسب البند 8-8 بالقيم اللي أدخلتها في الحاسبة.', bkCounts: 'عدد السجلات في هذا المتصفح', bkCountsNote: 'قارن الأرقام دي بين الروابط/الأجهزة. التطبيق ما بيمسحش بيانات الموقع أبدًا.',
     mixerCap: 'سعة الخلاطة (م³)', batches: 'عدد الضربات', perBatch: 'خامات الضربة الواحدة',
     moistTitle: 'تصحيح رطوبة الركام', moistSand: 'رطوبة الرمل %', moistG1: 'رطوبة سن 1 %', moistG2: 'رطوبة سن 2 %',
-    moistNote: 'الأساس: كميات ماء التصميم والركام في الخلطة على حالة SSD (مشبع جاف السطح). ماء حر = رطوبة % - امتصاص % لكل ركام: لو موجب بيتخصم من ماء الخلاطة، ولو سالب (الركام أنشف من SSD وهيمتص) بيتضاف على ماء الخلاطة. النسب بتتطبق على وزن التصميم. استرشادي - راجع نتايج المعمل قبل الاعتماد.',
+    moistNote: 'أساس SSD: الوزن الجاف OD = الوزن ÷ (1 + الامتصاص)، وزن التشغيل = OD × (1 + الرطوبة)، وتصحيح المياه = OD × (الرطوبة - الامتصاص): موجب يُخصم من ماء الخلاطة وسالب يُضاف. مياه الإضافة = ماء التصميم - مجموع التصحيحات. سجّل كل قراءة بوقتها ومصدرها واعتمدها قبل الاستخدام. استرشادي - راجع نتايج المعمل قبل الاعتماد.',
     corrected: 'بعد التصحيح', newWater: 'ماء الخلط بعد التصحيح',
     excelExport: 'تصدير Excel', excelOk: 'اتنزل ملف Excel', excelNo: 'مكتبة Excel غير محمّلة',
     ncrTitle: 'عدم المطابقة NCR/CAPA', ncrNew: 'سجل جديد', ncrDesc: 'وصف عدم المطابقة', ncrSev: 'الأهمية', sevMinor: 'بسيطة', sevMajor: 'جسيمة',
@@ -113,7 +124,99 @@ const STR = {
     c88RunOk: 'المتوسط المتحرك غير أقل من fcu', c88RunBad: 'المتوسط المتحرك أقل من fcu',
     c88Apply: 'تعبئة قيم بند 8-8', c88Applied: 'اتعبت القيم: منفرد 90%، متوسط متحرك 100%، حد أدنى 3 مكعبات (مرجع: بند 8-8). التقييم لسه غير معتمد لحد ما تعتمده.',
     c88Ref: 'مرجع الحدود', c88Samp: 'برنامج أخذ العينات (جدول 8-2-c)', c88SampOut: 'عدد المكعبات', c88D7: 'عند 7 أيام', c88D28: 'عند 28 يوم',
-    c88SampNote: '6 مكعبات لأول 50 م³ ثم 6 لكل 100 م³ إضافية أو جزء منها، نصفها 7 أيام ونصفها 28 يوم.'
+    c88SampNote: '6 مكعبات لأول 50 م³ ثم 6 لكل 100 م³ إضافية أو جزء منها، نصفها 7 أيام ونصفها 28 يوم.',
+    technician: 'الفني',
+    pourTime: 'وقت الصب',
+    shift: 'الوردية',
+    shiftOfficial: 'رسمي',
+    shiftOvertime: 'سهرة',
+    shiftAuto: 'تلقائي من الوقت',
+    friday: 'جمعة',
+    tpTitle: 'إنتاجية الفنيين',
+    tpNote: 'حسب الصبّات المسجلة. السهرة الواحدة = فني واحد في يوم واحد فيه صبّة سهرة على الأقل. الجمعة إجازة أسبوعية (علامة فقط).',
+    tpMonth: 'الشهر',
+    tpTech: 'الفني',
+    tpPours: 'عدد الصبّات',
+    tpTotalM3: 'إجمالي م³',
+    tpOffM3: 'رسمي م³',
+    tpOtM3: 'سهرة م³',
+    tpOtSessions: 'عدد السهرات',
+    tpTotals: 'الإجمالي',
+    tpUnspec: 'بدون فني',
+    tpNoData: 'لا توجد صبّات في هذا الشهر',
+    tpFridays: 'صبّات جمعة',
+    plantsTitle: 'المحطات',
+    plantNew: 'محطة جديدة',
+    plantName: 'اسم المحطة',
+    plantMixer: 'سعة الخلاطة (م³)',
+    plantNone: 'لا توجد محطات بعد',
+    plantDefault: 'الافتراضية',
+    plantSetDefault: 'تعيين افتراضية',
+    plant: 'المحطة',
+    archive: 'أرشفة',
+    unarchive: 'إلغاء الأرشفة',
+    archivedBadge: 'مؤرشفة',
+    showArchived: 'المؤرشفة',
+    showActive: 'النشطة',
+    filterAll: 'الكل',
+    agesLbl: 'أعمار الكسر (أيام، بفواصل)',
+    agesNote: 'مثال: 7,28 - المكعبات تتوزع بالتساوي والزيادة لأكبر عمر.',
+    specShape: 'نوع العينة',
+    shapeCube150: 'مكعب 150 مم',
+    shapeCube100: 'مكعب 100 مم',
+    shapeCube200: 'مكعب 200 مم',
+    shapeCyl1530: 'أسطوانة 150×300',
+    shapeCyl1020: 'أسطوانة 100×200',
+    specFactor: 'معامل التحويل',
+    specFactorNote: 'معامل تحويل المقاومة (مثل أسطوانة/مكعب). الافتراضي 1.00 - قيمة يدخلها المستخدم وغير معتمدة.',
+    addSpec: 'إضافة عينة',
+    specAge: 'العمر (يوم)',
+    specDelQ: 'حذف هذه العينة؟ (لم تُكسر بعد)',
+    volCheck: 'فحص حجم الخلطة',
+    volSum: 'مجموع الأحجام',
+    volAir: 'هواء محبوس (افتراضي)',
+    volDiff: 'الفرق عن 1000 لتر',
+    volOk: 'مطابق (±10 لتر)',
+    volBad: 'يحتاج مراجعة',
+    volCheckNote: 'الأحجام = الوزن ÷ الوزن النوعي. الأوزان النوعية الحالية قيم تقديرية تُقاس معمليًا.',
+    volMissing: 'بعض الأوزان النوعية غير مدخلة',
+    sgTitle: 'الأوزان النوعية',
+    sgEst: 'تقديرية - تُقاس معمليًا',
+    sgCement: 'الأسمنت',
+    sgSand: 'الرمل',
+    sgG1: 'سن 1',
+    sgG2: 'سن 2',
+    sgAdmix: 'الإضافة',
+    tolTitle: 'تفاوتات التشغيل المسموحة',
+    tolNote: 'من ملف خلطاتك: أسمنت ±1٪ · ماء ±1٪ · ركام ±2٪ · إضافة ±3٪ · هبوط ±25 مم (مرجع ASTM C94 / ECP 203).',
+    mrTitle: 'قياسات الرطوبة',
+    mrNew: 'تسجيل قياس',
+    mrAt: 'وقت القياس',
+    mrTester: 'القائم بالقياس',
+    mrSource: 'المصدر/الكومة',
+    mrStale: 'قراءة قديمة - أعد القياس',
+    mrMissing: 'لا توجد قراءة مسجلة',
+    mrHistory: 'سجل القياسات',
+    mrApprove: 'اعتماد',
+    mrApproved: 'معتمدة',
+    mrPending: 'غير معتمدة',
+    mrStaleH: 'صلاحية قراءة الرطوبة (ساعات)',
+    mrUse: 'استخدام',
+    mrAgg: 'الركام',
+    mrMoist: 'الرطوبة %',
+    mrAbs: 'الامتصاص %',
+    odWeight: 'الوزن الجاف OD',
+    wetWeight: 'وزن التشغيل (رطب)',
+    waterCorr: 'تصحيح المياه',
+    waterToAdd: 'مياه الإضافة النهائية',
+    pdfBtn: 'تحميل PDF',
+    pdfWait: 'جاري تجهيز الـ PDF...',
+    pdfFail: 'تعذر إنشاء الـ PDF',
+    cementType: 'نوع الأسمنت',
+    waterExt: 'ماء خارجي (لتر/م³)',
+    bkSettingsApplied: 'تمت استعادة الإعدادات والشعار من النسخة',
+    seedNote: 'خلطات المصنع الخمس مضافة من ملفك (أساس SSD).',
+    estBadge: 'تقديري'
   },
   en: {
     home: 'Home', sets: 'Cubes', mixes: 'Mixes', calc: 'Calculator', more: 'More',
@@ -143,7 +246,7 @@ const STR = {
     ntTitle: 'Notifications', ntNote: 'Local alerts appear when you open the app or while it is running in the background. Scheduled alerts while the app is closed or offline are not reliable for web apps (no push server, and many browsers lack local scheduling). So the due list always shows at the top of Home.', ntEnable: 'Enable notifications', ntDisable: 'Turn off notifications', ntOn: 'Notifications on', ntDenied: 'Browser denied permission. Change it in site settings', ntUnsupported: 'This browser does not support notifications', ntDueBody: 'cube sets due for crushing', ntBackupBody: 'Backup is due',
     dueBanner: 'Due for crushing', due7: '7-day break', due28: '28-day break', setsWord: 'set(s)',
     schedTitle: 'Crushing schedule', schedNote: 'Every set with uncrushed 7- or 28-day cubes, ordered by due date. Updates automatically when you enter a crushing result.', schedNone: 'No cubes waiting to be crushed', schedOver: 'Overdue', schedToday: 'Today', schedIn: 'in', schedLeft: 'left',
-    aboutVer: 'MixOra Go - web v1.1', brand: 'App name', brandSubT: 'Subtitle', accentT: 'Accent color',
+    aboutVer: 'MixOra Go - web v2.0', brand: 'App name', brandSubT: 'Subtitle', accentT: 'Accent color',
     logoTitle: 'Company logo in report', logoUpload: 'Upload logo', logoClear: 'Remove logo', logoSaved: 'Logo saved on device', logoBad: 'Invalid image file',
     logoNote: 'The logo is stored on your device only, never uploaded anywhere, and shows in the report header.',
     insufficient: 'Insufficient data', minSpecimens: 'Too few specimens', noGrade: 'Mix has no target grade', cube: 'cube',
@@ -198,7 +301,99 @@ const STR = {
     c88RunOk: 'Running average not below fcu', c88RunBad: 'Running average below fcu',
     c88Apply: 'Fill clause 8-8 values', c88Applied: 'Filled: single 90%, running average 100%, minimum 3 cubes (ref: clause 8-8). The evaluation stays unverified until you verify it.',
     c88Ref: 'Limits reference', c88Samp: 'Sampling plan (table 8-2-c)', c88SampOut: 'Cubes', c88D7: 'At 7 days', c88D28: 'At 28 days',
-    c88SampNote: '6 cubes for the first 50 m3, then 6 per additional 100 m3 or part, half at 7 days and half at 28 days.'
+    c88SampNote: '6 cubes for the first 50 m3, then 6 per additional 100 m3 or part, half at 7 days and half at 28 days.',
+    technician: 'Technician',
+    pourTime: 'Pour time',
+    shift: 'Shift',
+    shiftOfficial: 'Official',
+    shiftOvertime: 'Overtime',
+    shiftAuto: 'Auto from time',
+    friday: 'Friday',
+    tpTitle: 'Technician productivity',
+    tpNote: 'From recorded pours. One overtime session = one technician on one calendar date with at least one overtime pour. Friday is the weekly day off (flag only).',
+    tpMonth: 'Month',
+    tpTech: 'Technician',
+    tpPours: 'Pours',
+    tpTotalM3: 'Total m3',
+    tpOffM3: 'Official m3',
+    tpOtM3: 'Overtime m3',
+    tpOtSessions: 'Overtime sessions',
+    tpTotals: 'Totals',
+    tpUnspec: 'No technician',
+    tpNoData: 'No pours this month',
+    tpFridays: 'Friday pours',
+    plantsTitle: 'Plants',
+    plantNew: 'New plant',
+    plantName: 'Plant name',
+    plantMixer: 'Mixer capacity (m3)',
+    plantNone: 'No plants yet',
+    plantDefault: 'Default',
+    plantSetDefault: 'Set default',
+    plant: 'Plant',
+    archive: 'Archive',
+    unarchive: 'Unarchive',
+    archivedBadge: 'Archived',
+    showArchived: 'Archived',
+    showActive: 'Active',
+    filterAll: 'All',
+    agesLbl: 'Crushing ages (days, comma separated)',
+    agesNote: 'e.g. 7,28 - specimens split evenly, remainder goes to the oldest age.',
+    specShape: 'Specimen type',
+    shapeCube150: 'Cube 150 mm',
+    shapeCube100: 'Cube 100 mm',
+    shapeCube200: 'Cube 200 mm',
+    shapeCyl1530: 'Cylinder 150x300',
+    shapeCyl1020: 'Cylinder 100x200',
+    specFactor: 'Conversion factor',
+    specFactorNote: 'Strength conversion factor (e.g. cylinder/cube). Default 1.00 - user-entered and unverified.',
+    addSpec: 'Add specimen',
+    specAge: 'Age (days)',
+    specDelQ: 'Delete this specimen? (not crushed yet)',
+    volCheck: 'Mix volume check',
+    volSum: 'Volume sum',
+    volAir: 'Entrapped air (assumed)',
+    volDiff: 'Difference from 1000 L',
+    volOk: 'Within +/-10 L',
+    volBad: 'Needs review',
+    volCheckNote: 'Volumes = weight / specific gravity. Current SG values are estimates to be lab-measured.',
+    volMissing: 'Some specific gravities are not entered',
+    sgTitle: 'Specific gravities',
+    sgEst: 'estimate - to be lab-measured',
+    sgCement: 'Cement',
+    sgSand: 'Sand',
+    sgG1: 'Gravel 1',
+    sgG2: 'Gravel 2',
+    sgAdmix: 'Admixture',
+    tolTitle: 'Batching tolerances',
+    tolNote: 'From your mixes file: cement +/-1% - water +/-1% - aggregate +/-2% - admixture +/-3% - slump +/-25 mm (ref ASTM C94 / ECP 203).',
+    mrTitle: 'Moisture readings',
+    mrNew: 'Log reading',
+    mrAt: 'Tested at',
+    mrTester: 'Tested by',
+    mrSource: 'Source/stockpile',
+    mrStale: 'Stale reading - re-test',
+    mrMissing: 'No reading logged',
+    mrHistory: 'Readings log',
+    mrApprove: 'Approve',
+    mrApproved: 'Approved',
+    mrPending: 'Unapproved',
+    mrStaleH: 'Moisture reading validity (hours)',
+    mrUse: 'Use',
+    mrAgg: 'Aggregate',
+    mrMoist: 'Moisture %',
+    mrAbs: 'Absorption %',
+    odWeight: 'OD weight',
+    wetWeight: 'Wet batch weight',
+    waterCorr: 'Water correction',
+    waterToAdd: 'Water to add',
+    pdfBtn: 'Download PDF',
+    pdfWait: 'Preparing PDF...',
+    pdfFail: 'Could not create the PDF',
+    cementType: 'Cement type',
+    waterExt: 'External water (L/m3)',
+    bkSettingsApplied: 'Settings and logo restored from the backup',
+    seedNote: 'The 5 plant mixes were added from your file (SSD basis).',
+    estBadge: 'estimate'
   }
 };
 function t(k) { return (STR[S.lang] && STR[S.lang][k]) || STR.en[k] || k; }
@@ -292,6 +487,7 @@ function confirmDlg(msg) {
   });
 }
 
+
 // ---------- domain: evaluation + diagnosis ----------
 function specCode(set, sp) { return set.label + '-' + sp.age_days + 'd-' + sp.n; }
 function groupByAge(specs) { const m = {}; specs.forEach(sp => { (m[sp.age_days] = m[sp.age_days] || []).push(sp); }); return m; }
@@ -381,6 +577,7 @@ function calcBatch(mix, vol, m3, cubes, mixerM3) {
   const rows = [['cement', mix.cement_kg, 'kg'], ['water', mix.water_l, 'L'], ['sand', mix.sand_kg, 'kg']];
   if (mix.gravel1_kg != null || mix.gravel2_kg != null) { rows.push(['gravel1', mix.gravel1_kg, 'kg'], ['gravel2', mix.gravel2_kg, 'kg']); }
   else rows.push(['gravel', mix.gravel_kg, 'kg']);
+  if (mix.water_ext_l != null && mix.water_ext_l > 0) rows.push(['waterExt', mix.water_ext_l, 'L']);
   rows.push(['admix', mix.admixture_ml, 'ml']);
   const setsN = Math.max(1, Math.ceil(vol / (m3 || 80)));
   // mixer capacity is already in m3: per-batch = per-m3 x capacity. Never divide by 1000 - kg/m3 x m3 = kg.
@@ -390,19 +587,21 @@ function calcBatch(mix, vol, m3, cubes, mixerM3) {
   const batchRows = hasCap ? rows.map(r => [r[0], r[1] != null && isFinite(r[1]) ? r[1] * cap : null, r[2]]) : null;
   return { rows, setsN, cubesN: setsN * (cubes || 6), cap: hasCap ? cap : null, batches, batchRows };
 }
-// surface-moisture correction per 1 m3: aggregate weight rises by kg*pct%, mixing water drops by the same kg.
+// moisture correction per 1 m3 (OD basis): wet batch weight = OD*(1+M); mixing water drops by OD*(M-A).
 function moistureCorrection(mix, m) {
-  // Basis: design quantities and design water are for SSD aggregate. Per aggregate: free water % = moisture % - absorption %.
-  // Positive free water rides in with the aggregate and is taken OUT of the mixing water; negative (aggregate drier than SSD,
-  // it will absorb) is ADDED to the mixing water. Percentages are applied to the SSD design weight (site approximation).
+  // Moisture method per the engineer's file (30/11/2026): design weights are SSD. Per aggregate:
+  //   OD weight = SSD / (1 + A)        wet batch weight = OD * (1 + M)
+  //   water correction = OD * (M - A)  (positive = aggregate carries free water, take OUT of mixing water)
+  //   water to add = design water - sum of corrections. M and A are total oven-dry-basis percentages.
   const parts = [], missing = [];
   const add = (key, kg, mo, ab) => {
     if (kg == null || !isFinite(kg)) return;
     const hasM = mo != null && isFinite(mo), hasA = ab != null && isFinite(ab);
     if (!hasM && !hasA) return;                       // nothing entered for this aggregate: assumed SSD
     if (!(hasM && hasA)) { missing.push(key); return; } // need both, never guess the other one
-    const free = mo - ab;
-    parts.push({ key, base: kg, moist: mo, abs: ab, free, corrected: kg * (1 + free / 100), waterCut: kg * free / 100 });
+    const od = kg / (1 + ab / 100);
+    const wet = od * (1 + mo / 100);
+    parts.push({ key, base: kg, moist: mo, abs: ab, free: mo - ab, od, corrected: wet, waterCut: od * (mo - ab) / 100 });
   };
   add('sand', mix.sand_kg, m.sand, m.absSand);
   if (mix.gravel1_kg != null || mix.gravel2_kg != null) { add('gravel1', mix.gravel1_kg, m.gravel1, m.absGravel1); add('gravel2', mix.gravel2_kg, m.gravel2, m.absGravel2); }
@@ -529,15 +728,109 @@ function specimenPlan(count) {
   return plan;
 }
 
+
+// ---------- v2: specimen geometry, ages, volume check, shifts, technician productivity ----------
+// Standard loaded face areas (mm2). Cylinders: pi * r^2. The user picks the shape; the factor is his own conversion value.
+const SPEC_SHAPES = {
+  cube150: { area: 22500, dims: 150 },
+  cube100: { area: 10000, dims: 100 },
+  cube200: { area: 40000, dims: 200 },
+  cyl1530: { area: Math.PI * 75 * 75, dims: 150 },
+  cyl1020: { area: Math.PI * 50 * 50, dims: 100 }
+};
+function specArea(shape) { const s = SPEC_SHAPES[shape]; return s ? Math.round(s.area) : 22500; }
+function specDims(shape) { const s = SPEC_SHAPES[shape]; return s ? s.dims : 150; }
+function specFactorVal(f) { const x = parseFloat(f); return (isFinite(x) && x > 0) ? x : 1.0; }
+
+// Split a cast count across the entered ages (oldest age gets the remainder). Unknown/empty -> 7,28.
+function specimenPlanAges(count, agesStr) {
+  const total = Math.max(1, parseInt(count) || 6);
+  const ages = String(agesStr || '7,28').split(/[\s,;\u061b\u060c]+/).map(Number).filter(a => isFinite(a) && a > 0 && a <= 365);
+  const list = ages.length ? Array.from(new Set(ages)).sort((a, b) => a - b) : [7, 28];
+  const per = Math.floor(total / list.length), rem = total % list.length, plan = [];
+  list.forEach((age, ai) => { const n = per + (ai === list.length - 1 ? rem : 0); for (let i = 1; i <= n; i++) plan.push({ age_days: age, n: i }); });
+  return plan;
+}
+
+// Absolute-volume check per 1 m3: solid volumes = weight / specific gravity (L); water, external water and
+// admixture are already volumes. SG values may be provisional estimates (marked in the UI).
+function mixVolumeCheck(mix, sg, airL) {
+  if (!mix) return null;
+  const g = sg || {}, parts = [];
+  const add = (key, kg, sgv) => { if (kg == null || !isFinite(kg)) return; const s = parseFloat(sgv); if (!(s > 0)) return; parts.push({ key, kg, sg: s, vol: kg / s }); };
+  add('cement', mix.cement_kg, g.cement); add('sand', mix.sand_kg, g.sand);
+  if (mix.gravel1_kg != null || mix.gravel2_kg != null) { add('gravel1', mix.gravel1_kg, g.g1); add('gravel2', mix.gravel2_kg, g.g2); }
+  else add('gravel', mix.gravel_kg, g.g1);
+  if (mix.water_l != null && isFinite(mix.water_l)) parts.push({ key: 'water', kg: mix.water_l, sg: 1, vol: mix.water_l });
+  if (mix.water_ext_l != null && isFinite(mix.water_ext_l) && mix.water_ext_l > 0) parts.push({ key: 'waterExt', kg: mix.water_ext_l, sg: 1, vol: mix.water_ext_l });
+  if (mix.admixture_ml != null && isFinite(mix.admixture_ml)) parts.push({ key: 'admix', kg: null, sg: null, vol: mix.admixture_ml / 1000 });
+  if (!parts.length) return null;
+  const total = parts.reduce((a, p) => a + p.vol, 0);
+  const air = (airL != null && isFinite(airL)) ? airL : 0;
+  return { parts, total, air, totalWithAir: total + air, diff: 1000 - total - air, ok: Math.abs(1000 - total - air) <= 10 };
+}
+
+// Shift from the pour clock time: official is [08:00, 18:00), anything else is overtime. No time -> null.
+function shiftFromTime(timeStr) {
+  const m = /^(\d{1,2}):(\d{2})/.exec(String(timeStr || '').trim());
+  if (!m || parseInt(m[1], 10) > 23 || parseInt(m[2], 10) > 59) return null;
+  const mins = parseInt(m[1], 10) * 60 + parseInt(m[2], 10);
+  return (mins >= 480 && mins < 1080) ? 'official' : 'overtime';
+}
+function isFriday(dateStr) { return new Date(dateStr + 'T00:00:00').getDay() === 5; }
+
+// Monthly per-technician totals from pours. One overtime session = one technician on one calendar date
+// with at least one overtime pour. Friday pours are counted as a flag only (weekly day off, no pay rule).
+function techMonthly(pours, month) {
+  const rows = {}, sessions = {};
+  (pours || []).forEach(pr => {
+    if (!pr.date || pr.date.slice(0, 7) !== month) return;
+    const key = (pr.technician || '').trim();
+    rows[key] = rows[key] || { technician: key || null, pours: 0, totalM3: 0, offM3: 0, otM3: 0, otSessions: 0, fridays: 0 };
+    const r = rows[key], v = Number(pr.vol) || 0;
+    r.pours++; r.totalM3 += v;
+    if (pr.shift === 'overtime') { r.otM3 += v; sessions[key + '|' + pr.date] = true; }
+    else if (pr.shift === 'official') r.offM3 += v;
+    if (isFriday(pr.date)) r.fridays++;
+  });
+  Object.keys(rows).forEach(k => { rows[k].otSessions = Object.keys(sessions).filter(s => s.indexOf(k + '|') === 0).length; });
+  const list = Object.keys(rows).map(k => rows[k]).sort((a, b) => b.totalM3 - a.totalM3);
+  const totals = list.reduce((a, r) => ({ pours: a.pours + r.pours, totalM3: a.totalM3 + r.totalM3, offM3: a.offM3 + r.offM3, otM3: a.otM3 + r.otM3, otSessions: a.otSessions + r.otSessions, fridays: a.fridays + r.fridays }), { pours: 0, totalM3: 0, offM3: 0, otM3: 0, otSessions: 0, fridays: 0 });
+  return { list, totals };
+}
+
 // ---------- data ops ----------
 async function createSet(rec) {
   const set = Object.assign({ id: uid(), created_at: nowIso(), updated_at: nowIso() }, rec);
   await dbPut('sets', set);
-  for (const p of specimenPlan(parseInt(set.cast_count) || 6)) await dbPut('specimens', mkSpec(set.id, p.age_days, p.n));
+  const sopts = { shape: set.spec_shape || 'cube150', factor: set.spec_factor };
+  for (const p of specimenPlanAges(parseInt(set.cast_count) || 6, set.ages)) await dbPut('specimens', mkSpec(set.id, p.age_days, p.n, sopts));
   return set;
 }
-function mkSpec(set_id, age, n) {
-  return { id: uid(), set_id, age_days: age, n, dims_mm: 150, area_mm2: 150 * 150, load_kn: null, strength_mpa: null, created_at: nowIso(), updated_at: nowIso() };
+
+// The 5 plant mixes from the engineer's sheet (SSD basis). Seeded once when the mixes table is empty.
+const SEED_MIXES = [
+  { name: 'C18', grade: 18, cement_type: 'OPC', cement_kg: 250, water_l: 200, water_ext_l: 0, sand_kg: 800, gravel1_kg: 670, gravel2_kg: 450, admixture_ml: 4000, wc: 0.80 },
+  { name: 'C20', grade: 20, cement_type: 'SRC', cement_kg: 270, water_l: 195, water_ext_l: 0, sand_kg: 800, gravel1_kg: 600, gravel2_kg: 500, admixture_ml: 6000, wc: 0.72 },
+  { name: 'C30', grade: 30, cement_type: 'OPC', cement_kg: 400, water_l: 195, water_ext_l: 0, sand_kg: 700, gravel1_kg: 600, gravel2_kg: 500, admixture_ml: 9500, wc: 0.49 },
+  { name: "C30'", grade: 30, cement_type: 'OPC', cement_kg: 350, water_l: 190, water_ext_l: 10, sand_kg: 730, gravel1_kg: 600, gravel2_kg: 500, admixture_ml: 8500, wc: 0.57 },
+  { name: 'C35', grade: 35, cement_type: 'SRC', cement_kg: 425, water_l: 190, water_ext_l: 15, sand_kg: 670, gravel1_kg: 600, gravel2_kg: 500, admixture_ml: 11500, wc: 0.48 }
+];
+async function seedPlantMixes() {
+  if (S.seededV2) return;
+  const existing = await dbAll('mixes');
+  if (!existing.length) {
+    for (const sm of SEED_MIXES) {
+      const rec = Object.assign({ id: uid(), created_at: nowIso(), updated_at: nowIso(), notes: '' }, sm);
+      rec.gravel_kg = (rec.gravel1_kg || 0) + (rec.gravel2_kg || 0) || null;
+      await dbPut('mixes', rec);
+    }
+  }
+  S.seededV2 = true; saveSettings();
+}
+function mkSpec(set_id, age, n, opts) {
+  const o = opts || {}, shape = o.shape || 'cube150';
+  return { id: uid(), set_id, age_days: age, n, shape, dims_mm: specDims(shape), area_mm2: o.area_mm2 || specArea(shape), factor: specFactorVal(o.factor), load_kn: null, strength_mpa: null, created_at: nowIso(), updated_at: nowIso() };
 }
 async function setWithDetails(setId) {
   const [sets, mixes, specs] = await Promise.all([dbAll('sets'), dbAll('mixes'), dbAll('specimens')]);
@@ -572,11 +865,13 @@ async function computeKpis() {
   const avg28all = []; Object.keys(perMix).forEach(k => { const p = perMix[k]; p.avg = avg(p.vals); if (p.avg != null) avg28all.push(p.avg); });
   return { totalSets: sets.length, totalSpecs: specs.length, tested, passRate: evald ? Math.round(pass * 100 / evald) : null, perMix, avg28: avg(avg28all) };
 }
+
 function dueLists(sets, specs) {
   const today = todayStr(), due = [], upcoming = [];
   const testedIds = new Set(specs.filter(s => s.strength_mpa != null).map(s => s.id)), bySet = indexBy(specs, 'set_id');
   sets.forEach(set => {
-    [7, 28].forEach(age => {
+    if (set.archived) return;
+    setAges(set, bySet.get(set.id) || []).forEach(age => {
       const group = (bySet.get(set.id) || []).filter(s => s.age_days === age);
       if (!group.length) return;
       const allTested = group.every(s => testedIds.has(s.id));
@@ -591,10 +886,16 @@ function dueLists(sets, specs) {
 }
 
 // full crushing schedule: every set x age (7/28) that still has uncrushed cubes, any horizon
+function setAges(set, specs) {
+  const list = Array.from(new Set((specs || []).filter(s => s.set_id === set.id).map(s => s.age_days))).sort((a, b) => a - b);
+  return list.length ? list : [7, 28];
+}
+
 function scheduleRows(sets, specs) {
   const today = todayStr(), rows = [], bySet = indexBy(specs, 'set_id');
   sets.forEach(set => {
-    [7, 28].forEach(age => {
+    if (set.archived) return;
+    setAges(set, bySet.get(set.id) || []).forEach(age => {
       const group = (bySet.get(set.id) || []).filter(s => s.age_days === age);
       if (!group.length) return;
       const open = group.filter(s => s.strength_mpa == null);
@@ -708,13 +1009,18 @@ async function renderSets(main) {
   const [sets, mixes, specs] = await Promise.all([dbAll('sets'), dbAll('mixes'), dbAll('specimens')]);
   sets.sort((a, b) => (b.date + (b.created_at || '')).localeCompare(a.date + (a.created_at || '')));
   let html = '<div class="row-actions" style="margin:0 0 12px"><button class="btn" id="stNew">' + t('newSet') + '</button><input id="stQ" placeholder="' + t('search') + '" style="flex:1;margin:0"></div>';
+  html += '<div class="row-actions" style="margin:0 0 8px;gap:6px"><button class="btn sec small" id="stAct"></button><button class="btn sec small" id="stArc"></button></div>';
   html += '<div class="note" style="margin-bottom:8px">' + verifNote() + ' ' + t('evalPrelim') + '</div><div id="stList"></div>';
   main.innerHTML = html;
   $('#stNew').onclick = () => setForm();
   const bySet = indexBy(specs, 'set_id'), mixById = new Map(mixes.map(m => [m.id, m]));
-  let limit = 60;
+  let limit = 60, showArc = false;
   const draw = q => {
-    const list = sets.filter(s => !q || (s.label + ' ' + (s.project || '')).toLowerCase().includes(q.toLowerCase()));
+    $('#stAct').textContent = t('showActive') + ' (' + sets.filter(s => !s.archived).length + ')';
+    $('#stArc').textContent = t('showArchived') + ' (' + sets.filter(s => s.archived).length + ')';
+    $('#stAct').className = 'btn small ' + (showArc ? 'sec' : '');
+    $('#stArc').className = 'btn small ' + (showArc ? '' : 'sec');
+    const list = sets.filter(s => !!s.archived === showArc && (!q || (s.label + ' ' + (s.project || '')).toLowerCase().includes(q.toLowerCase())));
     let h = '';
     if (!list.length) h = '<div class="empty"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5"/><path d="M12 13v8"/></svg><br>' + t('noData') + '<br>' + t('tapNew') + '</div>';
     list.slice(0, limit).forEach(set => {
@@ -722,7 +1028,7 @@ async function renderSets(main) {
       const sp = bySet.get(set.id) || [];
       const ev = evalSet(sp, mix);
       const badge = statusBadge(ev);
-      h += '<div class="list-item tap" data-set="' + set.id + '"><div class="li-main"><div class="li-title">' + bdiAr(set.label) + ' ' + badge + '</div>'
+      h += '<div class="list-item tap" data-set="' + set.id + '"><div class="li-main"><div class="li-title">' + bdiAr(set.label) + ' ' + badge + (set.archived ? ' <span class="badge mut">' + t('archivedBadge') + '</span>' : '') + '</div>'
         + '<div class="li-sub">' + bdiLtr(set.date) + ' · ' + bdiAr(mix ? mix.name : '-') + ' · ' + bdiAr(set.project || '') + ' · ' + ev.tested + '/' + ev.total + '</div></div><span>›</span></div>';
     });
     if (list.length > limit) h += '<button class="btn sec block" id="stMore">' + t('showMore') + ' (' + (list.length - limit) + ')</button>';
@@ -731,7 +1037,10 @@ async function renderSets(main) {
     const mb = $('#stMore'); if (mb) mb.onclick = () => { limit += 60; draw(q); };
   };
   draw('');
-  let qt = 0; $('#stQ').oninput = e => { clearTimeout(qt); const v = e.target.value; qt = setTimeout(() => { limit = 60; draw(v); }, 150); };
+  let qv = '';
+  $('#stAct').onclick = () => { showArc = false; draw(qv); };
+  $('#stArc').onclick = () => { showArc = true; draw(qv); };
+  let qt = 0; $('#stQ').oninput = e => { clearTimeout(qt); qv = e.target.value; qt = setTimeout(() => { limit = 60; draw(qv); }, 150); };
 }
 
 function setForm(existing) {
@@ -742,6 +1051,13 @@ function setForm(existing) {
       + '<label>' + t('label') + ' <span class="req">*</span></label><input id="sfLabel" value="' + esc(e.label || '') + '" placeholder="P1-S1">'
       + '<div class="grid2"><div><label>' + t('date') + ' <span class="req">*</span></label><input id="sfDate" type="date" value="' + esc(e.date || todayStr()) + '"></div>'
       + '<div><label>' + t('count') + '</label><input id="sfCount" type="text" inputmode="numeric" value="' + esc(e.cast_count || 6) + '"' + (existing ? ' disabled' : '') + '></div></div>'
+      + (existing ? '' :
+        '<label>' + t('agesLbl') + '</label><input id="sfAges" value="' + esc(S.defAges || '7,28') + '"><div class="note">' + t('agesNote') + '</div>'
+        + '<div class="grid2"><div><label>' + t('specShape') + '</label><select id="sfShape">'
+        + Object.keys(SPEC_SHAPES).map(k => '<option value="' + k + '"' + ((S.specShape || 'cube150') === k ? ' selected' : '') + '>' + t('shape' + k[0].toUpperCase() + k.slice(1)) + '</option>').join('')
+        + '</select></div>'
+        + '<div><label>' + t('specFactor') + '</label><input id="sfFactor" type="text" inputmode="decimal" value="' + esc(S.specFactor || 1) + '"></div></div>'
+        + '<div class="note">' + t('specFactorNote') + '</div>')
       + '<label>' + t('mix') + '</label><select id="sfMix">' + opts + '</select>'
       + '<label>' + t('project') + '</label><input id="sfProj" value="' + esc(e.project || '') + '">'
       + '<label>' + t('notes') + '</label><input id="sfNotes" value="' + esc(e.notes || '') + '">'
@@ -756,7 +1072,10 @@ function setForm(existing) {
       } else {
         const cr = parseNumStrict($('#sfCount', box).value);
         if (!cr.ok && !cr.empty) { toast(t('badNumber')); return; }
-        await createSet({ label, date, mix_id: $('#sfMix', box).value || null, project: $('#sfProj', box).value.trim(), notes: $('#sfNotes', box).value.trim(), cast_count: cr.ok ? Math.max(1, Math.round(cr.value)) : 6 });
+        const fr = parseNumStrict($('#sfFactor', box).value);
+        if (!fr.ok && !fr.empty) { toast(t('badNumber')); return; }
+        await createSet({ label, date, mix_id: $('#sfMix', box).value || null, project: $('#sfProj', box).value.trim(), notes: $('#sfNotes', box).value.trim(), cast_count: cr.ok ? Math.max(1, Math.round(cr.value)) : 6,
+          ages: ($('#sfAges', box).value || '7,28').trim(), spec_shape: $('#sfShape', box).value || 'cube150', spec_factor: fr.ok ? fr.value : 1 });
       }
       closeModal(); toast(t('saved')); render();
     };
@@ -771,7 +1090,7 @@ async function renderSetDetail(main, setId) {
   const diags = diagnose(specs, mix);
   const badge = statusBadge(ev);
   let html = '<div class="row-actions noprint" style="margin:0 0 12px"><button class="btn sec small" id="sdBack">‹ ' + t('back') + '</button>'
-    + '<button class="btn sec small" id="sdEdit">' + t('edit') + '</button><button class="btn danger small" id="sdDel">' + t('del') + '</button></div>';
+    + '<button class="btn sec small" id="sdEdit">' + t('edit') + '</button><button class="btn sec small" id="sdArc">' + t(set.archived ? 'unarchive' : 'archive') + '</button><button class="btn danger small" id="sdDel">' + t('del') + '</button></div>';
   html += '<div class="card"><h2>' + bdiAr(set.label) + ' ' + badge + '</h2><div class="note" style="margin-bottom:6px">' + verifNote() + '</div><div class="note" style="margin-bottom:6px">' + t('evalPrelim') + '</div><div class="note">'
     + bdiLtr(set.date) + ' · ' + bdiAr(mix ? mix.name : '-') + (g ? ' (' + fmtStrength(g) + ' ' + strengthUnitLabel() + ')' : '')
     + (set.project ? ' · ' + bdiAr(set.project) : '') + (set.notes ? '<br>' + bdiAr(set.notes) : '') + '</div></div>';
@@ -784,9 +1103,14 @@ async function renderSetDetail(main, setId) {
     const loadDisp = sp.load_kn != null ? fmtNum(knToLoad(sp.load_kn), 2) : (isRaw ? sp.load_raw : '');
     html += '<tr><td>' + bdiLtr(code) + '</td>'
       + '<td class="n"><input type="text" inputmode="decimal" data-spec="' + sp.id + '" value="' + esc(loadDisp) + '" placeholder="-" style="width:96px;text-align:center"></td>'
-      + '<td class="n">' + (isRaw ? '<span class="badge mut" title="' + t('storedRaw') + '">؟</span>' : '<bdi dir="ltr">' + fmtStrength(sp.strength_mpa) + '</bdi>') + '</td></tr>';
+      + '<td class="n">' + (isRaw ? '<span class="badge mut" title="' + t('storedRaw') + '">؟</span>' : '<bdi dir="ltr">' + fmtStrength(sp.strength_mpa) + '</bdi>')
+      + (sp.strength_mpa == null && sp.load_raw == null ? ' <button class="btn danger small noprint" data-delspec="' + sp.id + '" style="padding:2px 8px">×</button>' : '') + '</td></tr>';
   });
-  html += '</tbody></table></div><div class="msg info noprint">' + t('area') + ': 150×150 = 22500 mm² · ' + t('load') + ': ' + loadUnitLabel() + '</div>';
+  html += '</tbody></table></div>';
+  const shapesUsed = Array.from(new Set(specs.map(sp => sp.shape || 'cube150')));
+  html += '<div class="msg info noprint">' + shapesUsed.map(sh => t('shape' + sh[0].toUpperCase() + sh.slice(1)) + ' = ' + bdiLtr(String(specArea(sh))) + ' mm²').join(' · ') + ' · ' + t('load') + ': ' + loadUnitLabel()
+    + (specs.some(sp => (sp.factor || 1) !== 1) ? ' · ' + t('specFactor') + ': ' + bdiLtr(String(specs[0].factor)) + ' (' + t('specFactorNote') + ')' : '') + '</div>';
+  html += '<div class="row-actions noprint" style="margin:8px 0"><button class="btn sec small" id="sdAddSpec">' + t('addSpec') + '</button></div>';
   if (!unitsReady()) html += '<div class="msg warn">' + t('unitsNotSetMsg') + '</div>';
   else if (rawSpecs.length) html += '<div class="msg warn">' + t('storedRaw') + ' (' + rawSpecs.length + ') · <button class="btn sec small" id="sdApplyRaw">' + t('applyRawBtn') + ' (' + loadUnitLabel() + ') </button></div>';
   html += '</div>';
@@ -810,6 +1134,7 @@ async function renderSetDetail(main, setId) {
   $('#sdBack').onclick = () => go('sets');
   $('#sdEdit').onclick = () => setForm(set);
   $('#sdDel').onclick = async () => { if (await confirmDlg(t('confirmDelete'))) { await deleteSetDeep(set.id); toast(t('deleted')); go('sets'); } };
+  $('#sdArc').onclick = async () => { set.archived = !set.archived; set.updated_at = nowIso(); await dbPut('sets', set); toast(t('saved')); renderSetDetail(main, setId); };
   $('#sdReport').onclick = () => reportView(set, mix, specs, ev, diags);
   $$('input[data-spec]', main).forEach(inp => {
     inp.onchange = async () => {
@@ -824,18 +1149,40 @@ async function renderSetDetail(main, setId) {
       const r = parseNumStrict(inp.value);
       if (r.empty) { sp.load_kn = null; sp.strength_mpa = null; sp.load_raw = null; }
       else if (!r.ok || r.value <= 0) { toast(t('badNumber')); inp.value = sp.load_kn != null ? fmtNum(knToLoad(sp.load_kn), 2) : (sp.load_raw || ''); return; }
-      else { sp.load_kn = loadToKn(r.value); sp.strength_mpa = sp.load_kn * 1000 / (sp.area_mm2 || 22500); sp.load_raw = null; }
+      else { sp.load_kn = loadToKn(r.value); sp.strength_mpa = sp.load_kn * 1000 / (sp.area_mm2 || 22500) * (sp.factor || 1); sp.load_raw = null; }
       sp.updated_at = nowIso();
       await dbPut('specimens', sp);
       renderSetDetail(main, setId);
     };
+  });
+  const addBtn = $('#sdAddSpec', main);
+  if (addBtn) addBtn.onclick = () => {
+    const box = openModal('<h3>' + t('addSpec') + '</h3>'
+      + '<label>' + t('specAge') + '</label><input id="asAge" type="text" inputmode="numeric" value="28">'
+      + '<label>' + t('specShape') + '</label><select id="asShape">' + Object.keys(SPEC_SHAPES).map(k => '<option value="' + k + '"' + ((set.spec_shape || 'cube150') === k ? ' selected' : '') + '>' + t('shape' + k[0].toUpperCase() + k.slice(1)) + '</option>').join('') + '</select>'
+      + '<label>' + t('specFactor') + '</label><input id="asFactor" type="text" inputmode="decimal" value="' + esc(set.spec_factor || 1) + '"><div class="note">' + t('specFactorNote') + '</div>'
+      + '<div class="row-actions"><button class="btn" id="asSave">' + t('save') + '</button><button class="btn sec" id="asCancel">' + t('cancel') + '</button></div>');
+    $('#asCancel', box).onclick = closeModal;
+    $('#asSave', box).onclick = async () => {
+      const ar = parseNumStrict($('#asAge', box).value), fr = parseNumStrict($('#asFactor', box).value);
+      if (!ar.ok || ar.value <= 0 || !fr.ok || fr.value <= 0) { toast(t('badNumber')); return; }
+      const age = Math.round(ar.value);
+      const n = Math.max(0, ...specs.filter(s => s.age_days === age).map(s => s.n)) + 1;
+      await dbPut('specimens', mkSpec(set.id, age, n, { shape: $('#asShape', box).value, factor: fr.value }));
+      closeModal(); toast(t('saved')); renderSetDetail(main, setId);
+    };
+  };
+  $$('button[data-delspec]', main).forEach(btn => btn.onclick = async () => {
+    if (!await confirmDlg(t('specDelQ'))) return;
+    await dbDel('specimens', btn.dataset.delspec);
+    toast(t('deleted')); renderSetDetail(main, setId);
   });
   const applyRaw = $('#sdApplyRaw', main);
   if (applyRaw) applyRaw.onclick = async () => {
     let converted = 0, kept = 0;
     for (const sp of specs.filter(x => x.load_raw != null && x.load_kn == null)) {
       const r = parseNumStrict(sp.load_raw);
-      if (r.ok && r.value > 0) { sp.load_kn = loadToKn(r.value); sp.strength_mpa = sp.load_kn * 1000 / (sp.area_mm2 || 22500); sp.load_raw = null; converted++; }
+      if (r.ok && r.value > 0) { sp.load_kn = loadToKn(r.value); sp.strength_mpa = sp.load_kn * 1000 / (sp.area_mm2 || 22500) * (sp.factor || 1); sp.load_raw = null; converted++; }
       else kept++;
       sp.updated_at = nowIso();
       await dbPut('specimens', sp);
@@ -878,12 +1225,29 @@ async function reportView(set, mix, specs, ev, diags) {
     + '<div data-rl="eval"><h3>' + t('evalTitle') + '</h3>' + limitsLine(ev) + '<div class="msg warn">' + esc(evalTxt) + '</div><div class="msg ' + (S.verification === 'verified' ? 'ok' : 'warn') + '">' + verifNote() + '</div>'
     + '</div><div data-rl="diag"><h3>' + t('diagnosis') + '</h3><p>' + esc(diagTxt) + '</p></div>'
     + '<div class="rep-sig" data-rl="sig"><div>QC<br><br>________</div><div>Lab<br><br>________</div><div>PM<br><br>________</div></div></div>'
-    + '<div class="noprint rl-tog" style="margin-top:12px"><div class="note">' + t('repToggles') + '</div>' + ['project', 'mix', 'kn', 'kgcm2', 'avgs', 'eval', 'diag', 'sig'].map(k => '<label class="rl-opt"><input type="checkbox" data-rlk="' + k + '"' + ((S.repHide || {})[k] ? '' : ' checked') + '>' + t('rt_' + k) + '</label>').join('') + '</div><div class="row-actions noprint" style="margin-top:14px"><button class="btn" id="rpPrint">' + t('print') + '</button><button class="btn sec" id="rpShare">' + t('share') + '</button><button class="btn sec" id="rpClose">' + t('close') + '</button></div>');
+    + '<div class="noprint rl-tog" style="margin-top:12px"><div class="note">' + t('repToggles') + '</div>' + ['project', 'mix', 'kn', 'kgcm2', 'avgs', 'eval', 'diag', 'sig'].map(k => '<label class="rl-opt"><input type="checkbox" data-rlk="' + k + '"' + ((S.repHide || {})[k] ? '' : ' checked') + '>' + t('rt_' + k) + '</label>').join('') + '</div><div class="row-actions noprint" style="margin-top:14px"><button class="btn" id="rpPdf">' + t('pdfBtn') + '</button><button class="btn sec" id="rpPrint">' + t('print') + '</button><button class="btn sec" id="rpShare">' + t('share') + '</button><button class="btn sec" id="rpClose">' + t('close') + '</button></div>');
   const applyRl = () => { const h = S.repHide || {}; $$('[data-rl]', box).forEach(el => { el.style.display = h[el.dataset.rl] ? 'none' : ''; }); };
   $$('[data-rlk]', box).forEach(cb => cb.onchange = () => { S.repHide = Object.assign({}, S.repHide, { [cb.dataset.rlk]: !cb.checked }); saveSettings(); applyRl(); });
   applyRl();
   $('#rpClose', box).onclick = closeModal;
   $('#rpPrint', box).onclick = () => window.print();
+  $('#rpPdf', box).onclick = async () => {
+    if (typeof html2canvas !== 'function' || !(window.jspdf && window.jspdf.jsPDF)) { toast(t('pdfFail')); return; }
+    toast(t('pdfWait'));
+    try {
+      const doc = $('.report-doc', box);
+      const canvas = await html2canvas(doc, { scale: 2, backgroundColor: '#ffffff', useCORS: true });
+      const pdf = new window.jspdf.jsPDF('p', 'mm', 'a4');
+      const pw = pdf.internal.pageSize.getWidth(), ph = pdf.internal.pageSize.getHeight();
+      const iw = pw - 20, ih = canvas.height * iw / canvas.width;
+      const img = canvas.toDataURL('image/jpeg', 0.92);
+      let left = ih, pos = 10;
+      pdf.addImage(img, 'JPEG', 10, pos, iw, ih);
+      left -= (ph - 20);
+      while (left > 0) { pdf.addPage(); pos = left - ih + 10; pdf.addImage(img, 'JPEG', 10, pos, iw, ih); left -= (ph - 20); }
+      pdf.save((set.label || 'report') + '.pdf');
+    } catch (e) { toast(t('pdfFail')); }
+  };
   const summary = S.brandTitle + ' - ' + set.label + ' (' + set.date + ')\n' + (mix ? mix.name + ' ' : '') + evalTxt;
   $('#rpShare', box).onclick = async () => {
     if (navigator.share) { try { await navigator.share({ title: set.label, text: summary }); } catch (e) {} }
@@ -903,6 +1267,7 @@ async function renderMixes(main) {
     const v28 = specs.filter(sp => setIds.includes(sp.set_id) && sp.age_days === 28 && sp.strength_mpa != null).map(sp => sp.strength_mpa);
     html += '<div class="list-item"><div class="li-main"><div class="li-title">' + bdiAr(m.name) + (g ? ' <span class="badge info">' + bdiLtr(fmtNum(g, 1)) + ' MPa</span>' : '') + '</div>'
       + '<div class="li-sub">w/c ' + esc(m.wc || '-') + ' · ' + esc(m.cement_kg || '-') + ' kg'
+      + (() => { const vc = mixVolumeCheck(m, S.matSG); return vc ? ' · ' + t('volCheck') + ' <bdi dir="ltr">' + fmtNum(vc.totalWithAir, 0) + ' L</bdi> <span class="badge ' + (vc.ok ? 'ok' : 'warn') + '">' + t(vc.ok ? 'volOk' : 'volBad') + '</span>' : ''; })()
       + (m.gravel1_kg != null || m.gravel2_kg != null ? ' · سن1 ' + esc(m.gravel1_kg ?? 0) + ' + سن2 ' + esc(m.gravel2_kg ?? 0) : '')
       + (v28.length ? ' · 28d ' + bdiLtr(fmtStrength(avg(v28)) + ' ' + strengthUnitLabel()) + ' (' + v28.length + ')' : '') + '</div>'
       + '<div class="row-actions"><button class="btn sec small" data-edit="' + m.id + '">' + t('edit') + '</button><button class="btn danger small" data-del="' + m.id + '">' + t('del') + '</button></div></div></div>';
@@ -919,12 +1284,14 @@ function mixForm(existing) {
   const box = openModal('<h3>' + (existing ? t('edit') : t('newMix')) + '</h3>'
     + '<label>' + t('mix') + ' <span class="req">*</span></label><input id="mfName" value="' + esc(e.name || '') + '" placeholder="C35-A">'
     + '<div class="grid2"><div><label>' + t('target') + ' (MPa) <span class="req">*</span></label><input id="mfGrade" type="text" inputmode="decimal" value="' + esc(e.grade || '') + '"></div>'
+    + '<div><label>' + t('cementType') + '</label><input id="mfCemType" value="' + esc(e.cement_type || '') + '" placeholder="OPC / SRC"></div></div>'
     + '<div><label>w/c</label><input id="mfWc" type="text" inputmode="decimal" value="' + esc(e.wc || '') + '"></div></div>'
     + '<div class="grid2"><div><label>' + t('cement') + '</label><input id="mfCem" type="text" inputmode="decimal" value="' + esc(e.cement_kg || '') + '"></div>'
     + '<div><label>' + t('water') + '</label><input id="mfWat" type="text" inputmode="decimal" value="' + esc(e.water_l || '') + '"></div></div>'
     + '<div class="grid2"><div><label>' + t('sand') + '</label><input id="mfSand" type="text" inputmode="decimal" value="' + esc(e.sand_kg || '') + '"></div>'
     + '<div><label>' + t('gravel1') + '</label><input id="mfGravel1" type="text" inputmode="decimal" value="' + esc(e.gravel1_kg != null ? e.gravel1_kg : (e.gravel_kg || '')) + '"></div></div>'
-    + '<div class="grid2"><div><label>' + t('gravel2') + '</label><input id="mfGravel2" type="text" inputmode="decimal" value="' + esc(e.gravel2_kg || '') + '"></div><div></div></div>'
+    + '<div class="grid2"><div><label>' + t('gravel2') + '</label><input id="mfGravel2" type="text" inputmode="decimal" value="' + esc(e.gravel2_kg || '') + '"></div>'
+    + '<div><label>' + t('waterExt') + '</label><input id="mfWaterExt" type="text" inputmode="decimal" value="' + esc(e.water_ext_l || '') + '" placeholder="0"></div></div>'
     + '<label>' + t('admix') + '</label><input id="mfAdmix" type="text" inputmode="decimal" value="' + esc(e.admixture_ml || '') + '">'
     + '<label>' + t('notes') + '</label><input id="mfNotes" value="' + esc(e.notes || '') + '">'
     + '<div class="row-actions"><button class="btn" id="mfSave">' + t('save') + '</button><button class="btn sec" id="mfCancel">' + t('cancel') + '</button></div>');
@@ -933,10 +1300,10 @@ function mixForm(existing) {
     const name = $('#mfName', box).value.trim(), gradeR = parseNumStrict($('#mfGrade', box).value);
     if (!name || !gradeR.ok) { toast(t('fillRequired')); return; }
     const rec = existing || { id: uid(), created_at: nowIso() };
-    const vals = { wc: parseNumStrict($('#mfWc', box).value), cement_kg: parseNumStrict($('#mfCem', box).value), water_l: parseNumStrict($('#mfWat', box).value), sand_kg: parseNumStrict($('#mfSand', box).value), admixture_ml: parseNumStrict($('#mfAdmix', box).value), gravel1_kg: parseNumStrict($('#mfGravel1', box).value), gravel2_kg: parseNumStrict($('#mfGravel2', box).value) };
+    const vals = { wc: parseNumStrict($('#mfWc', box).value), cement_kg: parseNumStrict($('#mfCem', box).value), water_l: parseNumStrict($('#mfWat', box).value), sand_kg: parseNumStrict($('#mfSand', box).value), admixture_ml: parseNumStrict($('#mfAdmix', box).value), gravel1_kg: parseNumStrict($('#mfGravel1', box).value), gravel2_kg: parseNumStrict($('#mfGravel2', box).value), water_ext_l: parseNumStrict($('#mfWaterExt', box).value) };
     if (Object.keys(vals).some(k => !vals[k].ok && !vals[k].empty)) { toast(t('badNumber')); return; }
     Object.keys(vals).forEach(k => { rec[k] = vals[k].ok ? vals[k].value : null; });
-    Object.assign(rec, { name, grade: gradeR.value, notes: $('#mfNotes', box).value.trim(), updated_at: nowIso() });
+    Object.assign(rec, { name, grade: gradeR.value, cement_type: $('#mfCemType', box).value.trim() || null, notes: $('#mfNotes', box).value.trim(), updated_at: nowIso() });
     rec.gravel_kg = (rec.gravel1_kg || 0) + (rec.gravel2_kg || 0) || null; // legacy total, kept for older versions
     await dbPut('mixes', rec); closeModal(); toast(t('saved')); render();
   };
@@ -944,7 +1311,7 @@ function mixForm(existing) {
 
 // ---------- calculator ----------
 async function renderCalc(main) {
-  const mixes = await dbAll('mixes');
+  const [mixes, plants, readings] = await Promise.all([dbAll('mixes'), dbAll('plants'), dbAll('moisture')]);
   mixes.sort((a, b) => a.name.localeCompare(b.name));
   const opts = '<option value="">-</option>' + mixes.map(m => '<option value="' + m.id + '">' + esc(m.name) + '</option>').join('');
   main.innerHTML = '<div class="card"><h2>' + t('calc') + '</h2>'
@@ -952,6 +1319,7 @@ async function renderCalc(main) {
     + '<label>' + t('mix') + ' <span class="req">*</span></label><select id="clMix">' + opts + '</select>'
     + '<div class="grid2"><div><label>' + t('batchVol') + ' <span class="req">*</span></label><input id="clVol" type="text" inputmode="decimal" placeholder="12"></div>'
     + '<div><label>' + t('mixerCap') + '</label><input id="clCap" type="text" inputmode="decimal" value="' + esc(S.mixerM3 || '') + '"></div></div>'
+    + (plants.length ? '<label>' + t('plant') + '</label><select id="clPlant"><option value="">-</option>' + plants.map(pl => '<option value="' + pl.id + '"' + (S.defaultPlantId === pl.id ? ' selected' : '') + '>' + esc(pl.name) + ' (' + fmtNum(pl.mixer_m3, 2) + ' m³)</option>').join('') + '</select>' : '')
     + '<div id="clOut"></div></div>'
     + '<div class="card"><h2>' + t('moistTitle') + '</h2><div class="msg info">' + t('moistNote') + '</div>'
     + '<div class="grid2"><div><label>' + t('moistSand') + '</label><input id="moS" type="text" inputmode="decimal" placeholder="4"></div>'
@@ -960,6 +1328,8 @@ async function renderCalc(main) {
     + '<div><label>' + t('absG1') + '</label><input id="moAG1" type="text" inputmode="decimal" placeholder="1"></div></div>'
     + '<div class="grid2"><div><label>' + t('moistG2') + '</label><input id="moG2" type="text" inputmode="decimal" placeholder="1"></div>'
     + '<div><label>' + t('absG2') + '</label><input id="moAG2" type="text" inputmode="decimal" placeholder="1"></div></div>'
+    + '<div class="row-actions" style="margin:8px 0"><button class="btn sec small" id="moLog">' + t('mrNew') + '</button></div>'
+    + '<div id="moRead"></div>'
     + '<div id="moOut"></div></div>'
     + '<div class="card"><h2>' + t('wsTitle') + '</h2><div class="msg info">' + t('wsNote') + '</div>'
     + '<div class="grid2"><div><label>' + t('wsDesign') + ' <span class="req">*</span></label><input id="wsD" type="text" inputmode="decimal" placeholder="180"></div>'
@@ -1000,6 +1370,15 @@ async function renderCalc(main) {
       bt.batchRows.forEach(r => { h += '<tr><th>' + t(r[0]) + '</th><td class="n">' + (r[1] != null ? bdiLtr(fmtNum(r[1], 1) + ' ' + r[2]) : '-') + '</td></tr>'; });
       h += '</tbody></table></div>';
     }
+    const vc = mixVolumeCheck(m, S.matSG);
+    if (vc) {
+      h += '<h3>' + t('volCheck') + '</h3><div class="tbl"><table><tbody>'
+        + '<tr><th>' + t('volSum') + '</th><td class="n">' + bdiLtr(fmtNum(vc.total, 1) + ' L') + '</td></tr>'
+        + (vc.air ? '<tr><th>' + t('volAir') + '</th><td class="n">' + bdiLtr(fmtNum(vc.air, 1) + ' L') + '</td></tr>' : '')
+        + '<tr><th>' + t('volDiff') + '</th><td class="n"><bdi dir="ltr">' + (vc.diff >= 0 ? '+' : '') + fmtNum(vc.diff, 1) + ' L</bdi> <span class="badge ' + (vc.ok ? 'ok' : 'warn') + '">' + t(vc.ok ? 'volOk' : 'volBad') + '</span></td></tr>'
+        + '</tbody></table></div><div class="note">' + t('volCheckNote') + (S.matSGEst ? ' <span class="badge warn">' + t('sgEst') + '</span>' : '') + '</div>';
+    }
+    h += '<div class="note">' + t('tolTitle') + ': ' + t('tolNote') + '</div>';
     h += '<div class="msg warn">' + t('ecpNote') + '</div>';
     $('#clOut').innerHTML = h;
   };
@@ -1023,7 +1402,86 @@ async function renderCalc(main) {
     wsOut();
   };
   $('#clMix').onchange = out; $('#clVol').oninput = out; $('#clCap').oninput = out;
+  const clPlant = $('#clPlant');
+  if (clPlant) {
+    clPlant.onchange = () => {
+      const pl = plants.find(x => x.id === clPlant.value);
+      if (pl) { S.defaultPlantId = pl.id; S.mixerM3 = pl.mixer_m3; $('#clCap').value = pl.mixer_m3; saveSettings(); out(); }
+    };
+    if (clPlant.value) { const pl = plants.find(x => x.id === clPlant.value); if (pl && !$('#clCap').value) { $('#clCap').value = pl.mixer_m3; } }
+  }
   ['moS', 'moG1', 'moG2', 'moAS', 'moAG1', 'moAG2'].forEach(id => { $('#' + id).oninput = moistOut; });
+  // moisture readings log: per aggregate, dated, sourced, approved before use; stale readings flagged
+  const AGG_KEYS = ['sand', 'gravel1', 'gravel2'];
+  const AGG_INPUTS = { sand: ['#moS', '#moAS'], gravel1: ['#moG1', '#moAG1'], gravel2: ['#moG2', '#moAG2'] };
+  const staleH = () => (S.moistureStaleHours > 0 ? S.moistureStaleHours : 4);
+  const isStale = r => (Date.now() - new Date(r.tested_at).getTime()) > staleH() * 3600000;
+  const moReadDraw = () => {
+    let h = '';
+    AGG_KEYS.forEach(k => {
+      const rs = readings.filter(r => r.agg_key === k).sort((a, b) => (b.tested_at || '').localeCompare(a.tested_at || ''));
+      const cur = rs[0];
+      if (!cur) { h += '<div class="note">' + t(k) + ': ' + t('mrMissing') + '</div>'; return; }
+      h += '<div class="note">' + t(k) + ': <bdi dir="ltr">M ' + fmtNum(cur.moisture, 1) + '% · A ' + fmtNum(cur.absorption, 1) + '%</bdi>'
+        + ' <span class="badge ' + (cur.approved ? 'ok' : 'mut') + '">' + t(cur.approved ? 'mrApproved' : 'mrPending') + '</span>'
+        + (isStale(cur) ? ' <span class="badge warn">' + t('mrStale') + '</span>' : '')
+        + '<br><small>' + bdiLtr(String(cur.tested_at || '').replace('T', ' ').slice(0, 16)) + (cur.tester ? ' · ' + bdiAr(cur.tester) : '') + (cur.source ? ' · ' + bdiAr(cur.source) : '') + '</small>'
+        + ' <button class="btn sec small" data-mo-use="' + cur.id + '">' + t('mrUse') + '</button>'
+        + ' <button class="btn sec small" data-mo-appr="' + cur.id + '">' + t('mrApprove') + '</button></div>';
+    });
+    const hist = readings.slice().sort((a, b) => (b.tested_at || '').localeCompare(a.tested_at || '')).slice(0, 8);
+    if (hist.length) {
+      h += '<details style="margin-top:6px"><summary class="note">' + t('mrHistory') + ' (' + readings.length + ')</summary><div class="tbl" style="margin-top:6px"><table><thead><tr><th>' + t('mrAgg') + '</th><th>' + t('mrAt') + '</th><th class="n">M%</th><th class="n">A%</th><th>' + t('mrTester') + '</th><th>' + t('mrSource') + '</th><th></th></tr></thead><tbody>';
+      hist.forEach(r => {
+        h += '<tr><td>' + t(r.agg_key) + '</td><td>' + bdiLtr(String(r.tested_at || '').replace('T', ' ').slice(0, 16)) + '</td><td class="n">' + bdiLtr(fmtNum(r.moisture, 1)) + '</td><td class="n">' + bdiLtr(fmtNum(r.absorption, 1)) + '</td><td>' + bdiAr(r.tester || '-') + '</td><td>' + bdiAr(r.source || '-') + '</td>'
+          + '<td>' + (isStale(r) ? '<span class="badge warn">' + t('mrStale') + '</span>' : '') + ' <button class="btn danger small" data-mo-del="' + r.id + '" style="padding:2px 8px">×</button></td></tr>';
+      });
+      h += '</tbody></table></div></details>';
+    }
+    $('#moRead').innerHTML = h;
+    $$('#moRead [data-mo-use]').forEach(b => b.onclick = () => {
+      const r = readings.find(x => x.id === b.dataset.moUse);
+      if (!r) return;
+      const inps = AGG_INPUTS[r.agg_key];
+      if (inps) { $(inps[0]).value = r.moisture; $(inps[1]).value = r.absorption; }
+      moistOut();
+    });
+    $$('#moRead [data-mo-appr]').forEach(b => b.onclick = async () => {
+      const r = readings.find(x => x.id === b.dataset.moAppr);
+      if (!r) return;
+      r.approved = !r.approved; r.updated_at = nowIso();
+      await dbPut('moisture', r); moReadDraw();
+    });
+    $$('#moRead [data-mo-del]').forEach(b => b.onclick = async () => {
+      if (!await confirmDlg(t('confirmDelete'))) return;
+      await dbDel('moisture', b.dataset.moDel);
+      const ix = readings.findIndex(x => x.id === b.dataset.moDel); if (ix >= 0) readings.splice(ix, 1);
+      moReadDraw();
+    });
+  };
+  $('#moLog').onclick = () => {
+    const now = new Date();
+    const local = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0') + 'T' + String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+    const box = openModal('<h3>' + t('mrNew') + '</h3>'
+      + '<label>' + t('mrAgg') + '</label><select id="mlAgg">' + AGG_KEYS.map(k => '<option value="' + k + '">' + t(k) + '</option>').join('') + '</select>'
+      + '<div class="grid2"><div><label>' + t('mrMoist') + ' <span class="req">*</span></label><input id="mlM" type="text" inputmode="decimal"></div>'
+      + '<div><label>' + t('mrAbs') + ' <span class="req">*</span></label><input id="mlA" type="text" inputmode="decimal" value="' + esc(S.aggAbs.sand) + '"></div></div>'
+      + '<label>' + t('mrAt') + '</label><input id="mlAt" type="datetime-local" value="' + local + '">'
+      + '<div class="grid2"><div><label>' + t('mrTester') + '</label><input id="mlTester"></div>'
+      + '<div><label>' + t('mrSource') + '</label><input id="mlSrc"></div></div>'
+      + '<div class="note">' + t('moistNote') + '</div>'
+      + '<div class="row-actions"><button class="btn" id="mlSave">' + t('save') + '</button><button class="btn sec" id="mlCancel">' + t('cancel') + '</button></div>');
+    $('#mlAgg', box).onchange = () => { const k = $('#mlAgg', box).value; $('#mlA', box).value = S.aggAbs[k === 'sand' ? 'sand' : k === 'gravel1' ? 'g1' : 'g2']; };
+    $('#mlCancel', box).onclick = closeModal;
+    $('#mlSave', box).onclick = async () => {
+      const mr = parseNumStrict($('#mlM', box).value), ab = parseNumStrict($('#mlA', box).value);
+      if (!mr.ok || !ab.ok) { toast(t('badNumber')); return; }
+      const rec = { id: uid(), agg_key: $('#mlAgg', box).value, moisture: mr.value, absorption: ab.value, tested_at: $('#mlAt', box).value || local, tester: $('#mlTester', box).value.trim(), source: $('#mlSrc', box).value.trim(), approved: false, created_at: nowIso(), updated_at: nowIso() };
+      await dbPut('moisture', rec); readings.push(rec);
+      closeModal(); toast(t('saved')); moReadDraw();
+    };
+  };
+  moReadDraw();
   const sieveOut = () => {
     const dr = parseNumStrict($('#svDry').value), lr = parseNumStrict($('#svLim').value);
     if (lr.ok && lr.value > 0) { S.sieveBalanceLimit = lr.value; saveSettings(); }
@@ -1110,7 +1568,7 @@ async function renderCalc(main) {
 
 // ---------- more: KPIs, settings, sync ----------
 async function renderMore(main) {
-  const [k, ncrs, eq, sets, recvs, pours] = await Promise.all([computeKpis(), dbAll('ncrs'), dbAll('equipment'), dbAll('sets'), dbAll('receiving'), dbAll('pours')]);
+  const [k, ncrs, eq, sets, recvs, pours, plants] = await Promise.all([computeKpis(), dbAll('ncrs'), dbAll('equipment'), dbAll('sets'), dbAll('receiving'), dbAll('pours'), dbAll('plants')]);
   let html = '<div class="card"><button class="btn block" id="moTools">' + t('tools') + '</button></div><div class="card"><h2>' + t('kpis') + '</h2><div class="kpis">'
     + kpi(fmtNum(k.totalSets, 0), t('totalSets')) + kpi(k.tested + '/' + k.totalSpecs, t('tested'))
     + kpi(k.passRate != null ? k.passRate + '%' : '-', t('passRate')) + '</div>'
@@ -1166,10 +1624,27 @@ async function renderMore(main) {
   if (!pours.length) html += '<div class="empty">' + t('pourNone') + '</div>';
   pours.sort((a, b) => (b.date + (b.created_at || '')).localeCompare(a.date + (a.created_at || ''))).forEach(p => {
     html += '<div class="list-item"><div class="li-main"><div class="li-title">' + bdiLtr(p.pour_no) + ' <span class="badge mut">' + bdiAr(p.mix_name || '-') + '</span></div>'
-      + '<div class="li-sub">' + bdiLtr(p.date) + ' · ' + bdiLtr(fmtNum(p.vol, 2)) + ' m³' + (p.company ? ' · ' + bdiAr(p.company) : '') + (p.site ? ' · ' + bdiAr(p.site) : '') + '</div></div>'
+      + '<div class="li-sub">' + bdiLtr(p.date) + (isFriday(p.date) ? ' <span class="badge mut">' + t('friday') + '</span>' : '') + ' · ' + bdiLtr(fmtNum(p.vol, 2)) + ' m³'
+      + (p.shift ? ' · <span class="badge ' + (p.shift === 'overtime' ? 'warn' : 'info') + '">' + t(p.shift === 'overtime' ? 'shiftOvertime' : 'shiftOfficial') + '</span>' : '')
+      + (p.technician ? ' · ' + bdiAr(p.technician) : '') + (p.company ? ' · ' + bdiAr(p.company) : '') + (p.site ? ' · ' + bdiAr(p.site) : '') + '</div></div>'
       + '<div class="row-actions"><button class="btn sec small" data-pour-view="' + p.id + '">' + t('pourView') + '</button><button class="btn danger small" data-pour-del="' + p.id + '">' + t('del') + '</button></div></div>';
   });
   html += '<button class="btn" id="pourAdd">' + t('pourNew') + '</button></div>';
+  // plants (multi-plant / multi-mixer profiles)
+  html += '<div class="card"><h2>' + t('plantsTitle') + '</h2>';
+  if (!plants.length) html += '<div class="empty">' + t('plantNone') + '</div>';
+  plants.forEach(pl => {
+    html += '<div class="list-item"><div class="li-main"><div class="li-title">' + bdiAr(pl.name)
+      + (S.defaultPlantId === pl.id ? ' <span class="badge ok">' + t('plantDefault') + '</span>' : '') + '</div>'
+      + '<div class="li-sub">' + t('plantMixer') + ': ' + bdiLtr(fmtNum(pl.mixer_m3, 2)) + '</div></div>'
+      + '<div class="row-actions"><button class="btn sec small" data-plant-edit="' + pl.id + '">' + t('edit') + '</button><button class="btn danger small" data-plant-del="' + pl.id + '">' + t('del') + '</button></div></div>';
+  });
+  html += '<button class="btn" id="plantAdd">' + t('plantNew') + '</button></div>';
+  // technician productivity (monthly)
+  html += '<div class="card"><h2>' + t('tpTitle') + '</h2><div class="note">' + t('tpNote') + '</div>'
+    + '<label>' + t('tpMonth') + '</label><input id="tpMonth" type="month" value="' + todayStr().slice(0, 7) + '">'
+    + '<div id="tpOut"></div>'
+    + '<div class="row-actions noprint"><button class="btn sec small" id="tpPrint">' + t('print') + '</button><button class="btn sec small" id="tpExcel">' + t('excelExport') + '</button></div></div>';
   html += '<div class="card"><h2>' + t('settings') + '</h2>'
     + '<label>' + t('language') + '</label><select id="stLang"><option value="ar"' + (S.lang === 'ar' ? ' selected' : '') + '>العربية</option><option value="en"' + (S.lang === 'en' ? ' selected' : '') + '>English</option></select>'
     + '<label>' + t('theme') + '</label><select id="stTheme"><option value="auto"' + (S.theme === 'auto' ? ' selected' : '') + '>' + t('auto') + '</option><option value="light"' + (S.theme === 'light' ? ' selected' : '') + '>' + t('light') + '</option><option value="dark"' + (S.theme === 'dark' ? ' selected' : '') + '>' + t('dark') + '</option></select>'
@@ -1195,6 +1670,17 @@ async function renderMore(main) {
     + '<div><label>' + t('ecOut') + '</label><input id="ecO" type="text" inputmode="decimal" value="' + S.ecp.outlierRatio + '"></div>'
     + '<div><label>' + t('ecMin') + '</label><input id="ecN" type="text" inputmode="numeric" value="' + S.ecp.minSpecimens + '"></div>'
     + '<div><label>m3 / set</label><input id="ecM3" type="text" inputmode="numeric" value="' + S.m3PerSet + '"></div></div>'
+    + '<h3>' + t('sgTitle') + (S.matSGEst ? ' <span class="badge warn">' + t('sgEst') + '</span>' : '') + '</h3>'
+    + '<div class="grid2"><div><label>' + t('sgCement') + '</label><input id="sgC" type="text" inputmode="decimal" value="' + S.matSG.cement + '"></div>'
+    + '<div><label>' + t('sgSand') + '</label><input id="sgS" type="text" inputmode="decimal" value="' + S.matSG.sand + '"></div>'
+    + '<div><label>' + t('sgG1') + '</label><input id="sgG1" type="text" inputmode="decimal" value="' + S.matSG.g1 + '"></div>'
+    + '<div><label>' + t('sgG2') + '</label><input id="sgG2" type="text" inputmode="decimal" value="' + S.matSG.g2 + '"></div></div>'
+    + '<h3>' + t('absSand').replace(/\s*%\s*$/, '') + ' / ' + t('mrAbs') + (S.aggAbsEst ? ' <span class="badge warn">' + t('sgEst') + '</span>' : '') + '</h3>'
+    + '<div class="grid2"><div><label>' + t('absSand') + '</label><input id="abS" type="text" inputmode="decimal" value="' + S.aggAbs.sand + '"></div>'
+    + '<div><label>' + t('absG1') + '</label><input id="abG1" type="text" inputmode="decimal" value="' + S.aggAbs.g1 + '"></div>'
+    + '<div><label>' + t('absG2') + '</label><input id="abG2" type="text" inputmode="decimal" value="' + S.aggAbs.g2 + '"></div>'
+    + '<div><label>' + t('mrStaleH') + '</label><input id="stStale" type="text" inputmode="numeric" value="' + S.moistureStaleHours + '"></div></div>'
+    + '<label>' + t('agesLbl') + '</label><input id="stAges" value="' + esc(S.defAges || '7,28') + '"><div class="note">' + t('agesNote') + '</div>'
     + '<div class="row-actions"><button class="btn" id="stSave">' + t('save') + '</button></div>'
     + '<div class="note" style="margin-top:12px">' + t('aboutVer') + '</div></div>';
   main.innerHTML = html;
@@ -1222,7 +1708,58 @@ async function renderMore(main) {
     if (await confirmDlg(t('confirmDelete'))) { await dbDel('equipment', b.dataset.calDel); toast(t('deleted')); render(); }
   });
   $('#recvAdd').onclick = () => recvForm(null);
-  $('#pourAdd').onclick = () => pourForm(null, pours);
+  $('#pourAdd').onclick = () => pourForm(null, pours, plants);
+  // plants handlers
+  const plantForm = existing => {
+    const e = existing || {};
+    const box = openModal('<h3>' + t('plantNew') + '</h3>'
+      + '<label>' + t('plantName') + ' <span class="req">*</span></label><input id="plName" value="' + esc(e.name || '') + '">'
+      + '<label>' + t('plantMixer') + ' <span class="req">*</span></label><input id="plMixer" type="text" inputmode="decimal" value="' + esc(e.mixer_m3 != null ? e.mixer_m3 : (S.mixerM3 || '')) + '">'
+      + '<label class="rl-opt"><input type="checkbox" id="plDef"' + (S.defaultPlantId === e.id ? ' checked' : '') + '> ' + t('plantSetDefault') + '</label>'
+      + '<div class="row-actions"><button class="btn" id="plSave">' + t('save') + '</button><button class="btn sec" id="plCancel">' + t('cancel') + '</button></div>');
+    $('#plCancel', box).onclick = closeModal;
+    $('#plSave', box).onclick = async () => {
+      const name = $('#plName', box).value.trim(), mr = parseNumStrict($('#plMixer', box).value);
+      if (!name || !mr.ok || mr.value <= 0) { toast(t('fillRequired')); return; }
+      const rec = existing || { id: uid(), created_at: nowIso() };
+      Object.assign(rec, { name, mixer_m3: mr.value, updated_at: nowIso() });
+      await dbPut('plants', rec);
+      if ($('#plDef', box).checked) { S.defaultPlantId = rec.id; S.mixerM3 = mr.value; saveSettings(); }
+      closeModal(); toast(t('saved')); render();
+    };
+  };
+  $('#plantAdd').onclick = () => plantForm();
+  $$('[data-plant-edit]', main).forEach(b => b.onclick = () => plantForm(plants.find(x => x.id === b.dataset.plantEdit)));
+  $$('[data-plant-del]', main).forEach(b => b.onclick = async () => {
+    if (await confirmDlg(t('confirmDelete'))) { await dbDel('plants', b.dataset.plantDel); if (S.defaultPlantId === b.dataset.plantDel) { S.defaultPlantId = null; saveSettings(); } toast(t('deleted')); render(); }
+  });
+  // technician productivity
+  const tpDraw = () => {
+    const month = $('#tpMonth').value;
+    const tm = techMonthly(pours, month);
+    let h = '';
+    if (!tm.list.length) h = '<div class="empty">' + t('tpNoData') + '</div>';
+    else {
+      h += '<div class="tbl"><table><thead><tr><th>' + t('tpTech') + '</th><th class="n">' + t('tpPours') + '</th><th class="n">' + t('tpTotalM3') + '</th><th class="n">' + t('tpOffM3') + '</th><th class="n">' + t('tpOtM3') + '</th><th class="n">' + t('tpOtSessions') + '</th><th class="n">' + t('tpFridays') + '</th></tr></thead><tbody>';
+      tm.list.forEach(r => {
+        h += '<tr><td>' + (r.technician ? bdiAr(r.technician) : '<span class="badge mut">' + t('tpUnspec') + '</span>') + '</td><td class="n">' + r.pours + '</td><td class="n">' + bdiLtr(fmtNum(r.totalM3, 1)) + '</td><td class="n">' + bdiLtr(fmtNum(r.offM3, 1)) + '</td><td class="n">' + bdiLtr(fmtNum(r.otM3, 1)) + '</td><td class="n">' + r.otSessions + '</td><td class="n">' + r.fridays + '</td></tr>';
+      });
+      h += '<tr><th>' + t('tpTotals') + '</th><td class="n"><b>' + tm.totals.pours + '</b></td><td class="n"><b>' + bdiLtr(fmtNum(tm.totals.totalM3, 1)) + '</b></td><td class="n"><b>' + bdiLtr(fmtNum(tm.totals.offM3, 1)) + '</b></td><td class="n"><b>' + bdiLtr(fmtNum(tm.totals.otM3, 1)) + '</b></td><td class="n"><b>' + tm.totals.otSessions + '</b></td><td class="n"><b>' + tm.totals.fridays + '</b></td></tr></tbody></table></div>';
+    }
+    $('#tpOut').innerHTML = h;
+  };
+  $('#tpMonth').onchange = tpDraw; tpDraw();
+  $('#tpPrint').onclick = () => window.print();
+  $('#tpExcel').onclick = () => {
+    if (typeof XLSX === 'undefined') { toast(t('excelNo')); return; }
+    const month = $('#tpMonth').value, tm = techMonthly(pours, month);
+    const rows = [[t('tpMonth'), month], [t('tpTech'), t('tpPours'), t('tpTotalM3'), t('tpOffM3'), t('tpOtM3'), t('tpOtSessions'), t('tpFridays')]];
+    tm.list.forEach(r => rows.push([r.technician || t('tpUnspec'), r.pours, Number(fmtNum(r.totalM3, 2)), Number(fmtNum(r.offM3, 2)), Number(fmtNum(r.otM3, 2)), r.otSessions, r.fridays]));
+    rows.push([t('tpTotals'), tm.totals.pours, Number(fmtNum(tm.totals.totalM3, 2)), Number(fmtNum(tm.totals.offM3, 2)), Number(fmtNum(tm.totals.otM3, 2)), tm.totals.otSessions, tm.totals.fridays]);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), t('tpTitle').slice(0, 28));
+    XLSX.writeFile(wb, 'technicians-' + month + '.xlsx');
+  };
   $$('[data-pour-view]', main).forEach(b => b.onclick = () => pourView(pours.find(x => x.id === b.dataset.pourView)));
   $$('[data-pour-del]', main).forEach(b => b.onclick = async () => {
     if (await confirmDlg(t('confirmDelete'))) { await dbDel('pours', b.dataset.pourDel); toast(t('deleted')); render(); }
@@ -1282,6 +1819,17 @@ async function renderMore(main) {
     if (JSON.stringify(S.ecp) !== JSON.stringify(ECP_DEFAULTS)) S.ecpUserSet = true;
     S.unitsSet = true; // saving settings confirms the chosen units
     S.m3PerSet = m3r.ok ? Math.round(m3r.value) : SET_DEFAULTS.m3PerSet;
+    const sgIn = { cement: parseNumStrict($('#sgC').value), sand: parseNumStrict($('#sgS').value), g1: parseNumStrict($('#sgG1').value), g2: parseNumStrict($('#sgG2').value) };
+    const abIn = { sand: parseNumStrict($('#abS').value), g1: parseNumStrict($('#abG1').value), g2: parseNumStrict($('#abG2').value) };
+    const stR = parseNumStrict($('#stStale').value);
+    if (Object.keys(sgIn).some(k => !sgIn[k].ok && !sgIn[k].empty) || Object.keys(abIn).some(k => !abIn[k].ok && !abIn[k].empty) || (!stR.ok && !stR.empty)) { toast(t('badNumber')); return; }
+    const dsg = SET_DEFAULTS.matSG, dab = SET_DEFAULTS.aggAbs;
+    S.matSG = { cement: sgIn.cement.ok ? sgIn.cement.value : dsg.cement, sand: sgIn.sand.ok ? sgIn.sand.value : dsg.sand, g1: sgIn.g1.ok ? sgIn.g1.value : dsg.g1, g2: sgIn.g2.ok ? sgIn.g2.value : dsg.g2, admix: dsg.admix };
+    S.matSGEst = JSON.stringify(S.matSG) === JSON.stringify(dsg);
+    S.aggAbs = { sand: abIn.sand.ok ? abIn.sand.value : dab.sand, g1: abIn.g1.ok ? abIn.g1.value : dab.g1, g2: abIn.g2.ok ? abIn.g2.value : dab.g2 };
+    S.aggAbsEst = JSON.stringify(S.aggAbs) === JSON.stringify(dab);
+    S.moistureStaleHours = stR.ok && stR.value > 0 ? stR.value : SET_DEFAULTS.moistureStaleHours;
+    S.defAges = ($('#stAges').value || '7,28').trim() || '7,28';
     saveSettings(); applyShell(); toast(t('saved')); render();
   };
 }
@@ -1361,7 +1909,7 @@ function nextPourNo(pours) {
   (pours || []).forEach(p => { const mm = /^P-(\d+)$/.exec(p.pour_no || ''); if (mm) mx = Math.max(mx, parseInt(mm[1], 10)); });
   return 'P-' + String(mx + 1).padStart(3, '0');
 }
-async function pourForm(existing, pours) {
+async function pourForm(existing, pours, plants) {
   const mixes = await dbAll('mixes');
   mixes.sort((a, b) => a.name.localeCompare(b.name));
   const e = existing || {};
@@ -1374,6 +1922,13 @@ async function pourForm(existing, pours) {
     + '<div><label>' + t('pourWaste') + '</label><input id="pfWaste" type="text" inputmode="decimal" value="' + esc(e.waste_pct != null ? e.waste_pct : '') + '" placeholder="2"></div></div>'
     + '<div class="grid2"><div><label>' + t('pourTruck') + '</label><input id="pfTruck" type="text" inputmode="decimal" value="' + esc(e.truck_m3 || '') + '" placeholder="6"></div>'
     + '<div><label>' + t('pourNo') + '</label><input id="pfNo" value="' + esc(e.pour_no || nextPourNo(pours)) + '"' + (e.pour_no ? '' : ' readonly') + '></div></div>'
+    + '<div class="grid2"><div><label>' + t('technician') + '</label><input id="pfTech" list="pfDlTech" value="' + esc(e.technician || '') + '">' + dl('pfDlTech', uniq('technician')) + '</div>'
+    + '<div><label>' + t('pourTime') + '</label><input id="pfTime" type="time" value="' + esc(e.time || '') + '"></div></div>'
+    + '<div class="grid2"><div><label>' + t('shift') + '</label><select id="pfShift">'
+    + '<option value="auto"' + (!e.shift || !e.shift_overridden ? ' selected' : '') + '>' + t('shiftAuto') + '</option>'
+    + '<option value="official"' + (e.shift_overridden && e.shift === 'official' ? ' selected' : '') + '>' + t('shiftOfficial') + '</option>'
+    + '<option value="overtime"' + (e.shift_overridden && e.shift === 'overtime' ? ' selected' : '') + '>' + t('shiftOvertime') + '</option></select></div>'
+    + '<div><label>' + t('plant') + '</label><select id="pfPlant"><option value="">-</option>' + (plants || []).map(pl => '<option value="' + pl.id + '"' + (e.plant_id === pl.id ? ' selected' : '') + '>' + esc(pl.name) + '</option>').join('') + '</select></div></div>'
     + '<label>' + t('pourCompany') + '</label><input id="pfComp" list="pfDlComp" value="' + esc(e.company || '') + '">' + dl('pfDlComp', uniq('company'))
     + '<label>' + t('pourSite') + '</label><input id="pfSite" list="pfDlSite" value="' + esc(e.site || '') + '">' + dl('pfDlSite', uniq('site'))
     + '<label>' + t('notes') + '</label><input id="pfNotes" value="' + esc(e.notes || '') + '">'
@@ -1389,10 +1944,16 @@ async function pourForm(existing, pours) {
     if (m.gravel1_kg != null || m.gravel2_kg != null) { perM3.gravel1 = m.gravel1_kg; perM3.gravel2 = m.gravel2_kg; }
     else perM3.gravel = m.gravel_kg;
     const rec = existing || { id: uid(), created_at: nowIso() };
+    const ptime = $('#pfTime', box).value || null;
+    const shSel = $('#pfShift', box).value;
+    const plantSel = (plants || []).find(pl => pl.id === $('#pfPlant', box).value);
     Object.assign(rec, {
       pour_no: ($('#pfNo', box).value.trim() || nextPourNo(pours)),
       date: rec.date || todayStr(), mix_id: m.id, mix_name: m.name,
       vol: vr.value, waste_pct: wr.ok ? wr.value : 0, truck_m3: (tr.ok && tr.value > 0) ? tr.value : null,
+      technician: $('#pfTech', box).value.trim() || null, time: ptime,
+      shift: shSel === 'auto' ? shiftFromTime(ptime) : shSel, shift_overridden: shSel !== 'auto',
+      plant_id: plantSel ? plantSel.id : null, plant_name: plantSel ? plantSel.name : null,
       company: $('#pfComp', box).value.trim(), site: $('#pfSite', box).value.trim(), notes: $('#pfNotes', box).value.trim(),
       per_m3: perM3, updated_at: nowIso()
     });
@@ -1402,7 +1963,12 @@ async function pourForm(existing, pours) {
 function pourView(p) {
   if (!p) return;
   let h = '<h3>' + bdiLtr(p.pour_no) + ' · ' + bdiAr(p.mix_name || '-') + '</h3>'
-    + '<div class="note">' + bdiLtr(p.date) + (p.company ? ' · ' + bdiAr(p.company) : '') + (p.site ? ' · ' + bdiAr(p.site) : '') + (p.notes ? '<br>' + bdiAr(p.notes) : '') + '</div>';
+    + '<div class="note">' + bdiLtr(p.date) + (isFriday(p.date) ? ' <span class="badge mut">' + t('friday') + '</span>' : '')
+    + (p.time ? ' · ' + bdiLtr(p.time) : '')
+    + (p.shift ? ' · ' + t(p.shift === 'overtime' ? 'shiftOvertime' : 'shiftOfficial') : '')
+    + (p.technician ? ' · ' + bdiAr(p.technician) : '')
+    + (p.plant_name ? ' · ' + bdiAr(p.plant_name) : '')
+    + (p.company ? ' · ' + bdiAr(p.company) : '') + (p.site ? ' · ' + bdiAr(p.site) : '') + (p.notes ? '<br>' + bdiAr(p.notes) : '') + '</div>';
   const ps = pourSheet(p.per_m3 || {}, p.vol, p.waste_pct, p.truck_m3);
   if (ps) {
     h += '<h3>' + t('pourTotal') + ' · ' + bdiLtr(fmtNum(ps.totalVol, 2)) + ' m³</h3><div class="tbl"><table><thead><tr><th></th><th class="n">/ m³</th><th class="n">' + t('pourTotal') + '</th></tr></thead><tbody>';
@@ -1493,7 +2059,7 @@ const ALL_TABLES = TABLES.concat(LOCAL_TABLES);
 async function fullBackupPayload(note) {
   const tables = {};
   for (const name of ALL_TABLES) tables[name] = await dbAll(name);
-  const p = { app: BACKUP_FILE_APP, version: BACKUP_FILE_VER, exported_at: nowIso(), tables };
+  const p = { app: BACKUP_FILE_APP, version: BACKUP_FILE_VER, exported_at: nowIso(), tables, settings: Object.assign({}, S) };
   if (note) p.note = note;
   return p;
 }
@@ -1581,6 +2147,13 @@ async function syncImport(file) {
       if (it > lt) { await dbPut(name, inc); updated++; } else skipped++;
     }
   }
+  if (isFull && data.settings && typeof data.settings === 'object') {
+    const keepBackup = S.lastBackupAt;
+    S = mergeSettings(data.settings);
+    S.lastBackupAt = keepBackup; S.lastSyncAt = Date.now();
+    saveSettings(); applyShell();
+    toast(t('bkSettingsApplied'));
+  }
   if (conflicts.length) return showConflicts(conflicts, { added, updated, skipped });
   S.lastSyncAt = Date.now(); saveSettings();
   toast(t('importedOk') + ' (+' + added + ' ↑' + updated + ')'); toast(t('backupSaved')); render();
@@ -1611,6 +2184,7 @@ function showConflicts(conflicts, stats) {
 // ---------- boot ----------
 async function boot() {
   await dbOpen();
+  await seedPlantMixes();
   applyShell();
   $('#themeBtn').onclick = () => { S.theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; saveSettings(); applyShell(); };
   $('#langBtn').onclick = () => { S.lang = S.lang === 'ar' ? 'en' : 'ar'; saveSettings(); applyShell(); render(); };
