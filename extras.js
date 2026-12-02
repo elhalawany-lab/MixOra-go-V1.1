@@ -354,7 +354,8 @@ async function renderCost(main) {
 async function renderLabels(main) {
   const [sets, specs] = await Promise.all([dbAll('sets'), dbAll('specimens')]);
   sets.sort((a, b) => (b.date + (b.created_at || '')).localeCompare(a.date + (a.created_at || '')));
-  const st = XS.lb || (XS.lb = { set: sets[0] ? sets[0].id : '', open: true });
+  const withCubes = sets.find(x => labelsFor(x, specs, false).length);
+  const st = XS.lb || (XS.lb = { set: (withCubes || sets[0]) ? (withCubes || sets[0]).id : '', open: true });
   if (!sets.find(s => s.id === st.set) && sets[0]) st.set = sets[0].id;
   const set = sets.find(s => s.id === st.set);
   let labs = set ? labelsFor(set, specs, st.open) : [];
@@ -366,7 +367,7 @@ async function renderLabels(main) {
     + '<div class="row-actions"><button class="btn" id="lbPrint">' + t('lbPrint') + '</button></div></div>';
   if (fellBack) html += '<div class="msg info noprint">' + (S.lang === 'en' ? 'All cubes of this set are already crushed, so all cubes are shown.' : 'كل مكعبات العينة دي اتكسرت، فبنعرض كل المكعبات.') + '</div>';
   html += '<div class="labels-sheet">';
-  if (!labs.length) html += '<div class="empty noprint">' + t('lbNone') + '</div>';
+  if (!labs.length) html += '<div class="empty">' + t('lbNone') + '</div>';
   labs.forEach(l => {
     let svg = '';
     try { const q = qrcode(0, 'M'); q.addData(l.payload); q.make(); svg = q.createSvgTag({ cellSize: 3, margin: 1, scalable: true }); } catch (e) { svg = ''; }
