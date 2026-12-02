@@ -153,10 +153,11 @@ function savingGate(diff, rejOld, rejNew, ctlOld, ctlNew, minCubes) {
 
 // QR payload for a cube label
 function labelPayload(set, sp) { return ['MIXORA', set.label, set.label + '-' + sp.age_days + 'd-' + sp.n, set.date, sp.age_days + 'd'].join('|'); }
+function labelInfoFor(set) { const o = (S.labelInfo || {})[set.project || ''] || {}; return { client: o.client || '', tech: o.tech || '', cons: o.cons || '' }; }
 function labelsFor(set, specs, onlyOpen) {
   return specs.filter(s => s.set_id === set.id && (!onlyOpen || s.strength_mpa == null))
     .sort((a, b) => a.age_days - b.age_days || a.n - b.n)
-    .map(sp => ({ code: set.label + '-' + sp.age_days + 'd-' + sp.n, age: sp.age_days, n: sp.n, date: set.date, due: addDays(set.date, sp.age_days), payload: labelPayload(set, sp) }));
+    .map(sp => ({ info: labelInfoFor(set), code: set.label + '-' + sp.age_days + 'd-' + sp.n, age: sp.age_days, n: sp.n, date: set.date, due: addDays(set.date, sp.age_days), payload: labelPayload(set, sp) }));
 }
 
 // diagnosis wizard: general qualitative checks only, no numbers, no doses
@@ -169,7 +170,7 @@ const X_AR = {
   perWeek: 'آخر 7 أيام', perMonth: 'الشهر الحالي', perCustom: 'فترة محددة', from: 'من', to: 'إلى', setsCount: 'عدد العينات', avg28n: 'متوسط 28 يوم', failRate: 'نسبة النتائج تحت الحدود (مبدئي)', worstMix: 'أكثر الخلطات مشاكل', noWorst: 'مفيش خلطات تحت الحدود في الفترة', evalSets: 'عينات اتقيّمت', failedSets: 'تحت الحدود', n28res: 'نتيجة 28 يوم', periodNote: 'المتوسط من كل نتائج 28 يوم للعينات اللي تاريخها داخل الفترة. نسبة النتائج = عينات تحت الحدود ÷ عينات اتقيّمت (مبدئي، مش قبول رسمي).',
   ctlTitle: 'كارت التحكم و SD / CV', ctlNote: 'من نتائج 28 يوم بتاعتك لخلطة واحدة. حدود التصنيف من جداول 8-3 و8-5 و8-6 والبند 8-9 كما اتنقلت من ملف ECP، قابلة للتعديل، وغير معتمدة. طريقة الحساب استرشادية: راجع نص الكود.', ctlMix: 'الخلطة', ctlNeed: 'بيانات غير كافية', ctlNeedTxt: 'مطلوب على الأقل', ctlResults: 'نتيجة', ctlBatches: 'عينة (خلطة صبّ) فيها مكعبين أو أكتر', ctlHave: 'المتاح', ctlMean: 'المتوسط', ctlSd: 'الانحراف المعياري SD', ctlV: 'معامل الاختلاف الكلي V (جدول 8-3)', ctlV1: 'داخل العينة V1 (8-5، من المدى والعوامل 8-9)', ctlV2: 'بين العينات V2 (8-6)', ctlLimits: 'حدود التصنيف (%)', ctlMin: 'الحد الأدنى للبيانات', ctlSave: 'حفظ الحدود', ctlExcluded: 'عينات فيها أكتر من 6 مكعبات مستبعدة من V1', ctlGrades: ['ممتاز', 'جيد جدًا', 'جيد', 'مقبول', 'ضعيف'], ctlChart: 'متوسط كل عينة بالتاريخ', ctlUnverified: 'القيم غير معتمدة: اتنقلت من استخراج الكود ومحتاجة مراجعتك', ctlNoMix: 'مفيش خلطات', ctlSrc: 'المصدر: ECP فصل 8 صص 342-345',
   costTitle: 'التكلفة', costNote: 'كل الأسعار بتدخلها انت. مفيش أسعار افتراضية. لو سعر خامة ناقص، تكلفة الخلطة بتظهر "غير مكتملة" ومفيش إجمالي.', costCur: 'العملة (نص)', costCement: 'سعر الأسمنت / طن', costWater: 'سعر المياه / م³', costSand: 'سعر الرمل / طن', costG1: 'سعر الزلط 1 / طن', costG2: 'سعر الزلط 2 / طن', costAdmix: 'سعر المضاف / لتر', costExtra: 'تكاليف تشغيل أخرى / م³ (عمالة، طاقة، نقل)', costPrices: 'أسعار الخامات', costMixes: 'تكلفة الخلطة / م³', costIncomplete: 'غير مكتملة، ناقص سعر', costTotalM3: 'إجمالي / م³', costVol: 'الكمية المنتجة (م³)', costWaste: 'الكمية الهالكة (م³)', costProd: 'تكلفة الإنتاج', costWasteC: 'تكلفة الهالك', costNoMix: 'أضف خلطات أولًا', costOnlyComplete: 'التشغيل والهالك بيتحسبوا لخلطة مكتملة الأسعار بس', costMix: 'خلطة', costPerM3: 'تكلفة/م³',
-  lbTitle: 'ملصقات المكعبات (QR)', lbNote: 'الـ QR بيتولّد على الجهاز بدون إنترنت، وفيه اسم العينة وكود المكعب وتاريخ الصب والعمر. اطبع من المتصفح.', lbSet: 'العينة', lbOpen: 'المكعبات اللي لسه ما اتكسرتش بس', lbPrint: 'طباعة الملصقات', lbNone: 'مفيش مكعبات', lbDue: 'كسر',
+  lbTitle: 'ملصقات المكعبات (QR)', lbNote: 'الـ QR بيتولّد على الجهاز بدون إنترنت، وفيه اسم العينة وكود المكعب وتاريخ الصب والعمر. اطبع من المتصفح.', lbSet: 'العينة', lbOpen: 'المكعبات اللي لسه ما اتكسرتش بس', lbPrint: 'طباعة الملصقات', lbNone: 'مفيش مكعبات', lbDue: 'كسر', lbPour: 'تاريخ الصبة', lbProjInfo: 'بيانات الملصق للمشروع', lbProjNote: 'اكتبها مرة واحدة للمشروع وتتحفظ، وتظهر على كل ملصقات المشروع. ممكن تسيب أي خانة فاضية.', lbClient: 'اسم العميل', lbTech: 'فني الموقع', lbCons: 'المهندس الاستشاري', lbCode: 'كود المكعب', lbNoProj: '(بدون مشروع)',
   wzTitle: 'مساعد تشخيص المشاكل', wzNote: 'قائمة فحوصات عامة وأسباب محتملة، مش تشخيص نهائي. أي جرعة أو تعديل تحدده من نشرة المورد (TDS) وتجربة معملية.', wzPick: 'اختر المشكلة', wzChecks: 'فحوصات عامة', wzMyNotes: 'ملاحظاتك (قابلة للتعديل)', wzSave: 'حفظ الملاحظات',
   wz_hot: 'ارتفاع درجة حرارة الخرسانة', wz_seg: 'انفصال حبيبي (Segregation)', wz_slump: 'فشل الهبوط (Slump)', wz_bleed: 'نزف مياه زائد (Bleeding)', wz_flash: 'تماسك كاذب / سريع (False / Flash set)', wz_harsh: 'خلطة خشنة / صعبة الضخ', wz_honey: 'تعشيش (Honeycombing)',
   wzc_hot: ['درجة حرارة المياه والركام والأسمنت وقت الخلط', 'وقت النقل والانتظار في الموقع', 'الطقس: شمس ورياح، وتغطية ومياه رش الركام', 'هل المورد له تعليمات للطقس الحار للمضاف المستخدم؟'],
@@ -193,7 +194,7 @@ const X_EN = {
   perWeek: 'Last 7 days', perMonth: 'Current month', perCustom: 'Custom period', from: 'From', to: 'To', setsCount: 'Sets', avg28n: '28-day average', failRate: 'Results below limits rate (preliminary)', worstMix: 'Mixes with most problems', noWorst: 'No mix below limits in this period', evalSets: 'Sets evaluated', failedSets: 'Below limits', n28res: '28-day results', periodNote: 'Average uses all 28-day results of sets dated in the period. Rate = sets below limits / sets evaluated (preliminary, not formal acceptance).',
   ctlTitle: 'Control chart, SD / CV', ctlNote: 'From your own 28-day results for one mix. Class limits from ECP tables 8-3, 8-5, 8-6 and clause 8-9 as transcribed from the ECP file, editable and unverified. The calculation method is indicative: check the code text.', ctlMix: 'Mix', ctlNeed: 'Not enough data', ctlNeedTxt: 'At least', ctlResults: 'results', ctlBatches: 'sets (batches) with two or more cubes', ctlHave: 'Available', ctlMean: 'Mean', ctlSd: 'Standard deviation SD', ctlV: 'Overall variation V (table 8-3)', ctlV1: 'Within-batch V1 (8-5, from range and 8-9 factors)', ctlV2: 'Between-batch V2 (8-6)', ctlLimits: 'Class limits (%)', ctlMin: 'Minimum data', ctlSave: 'Save limits', ctlExcluded: 'sets with more than 6 cubes excluded from V1', ctlGrades: ['Excellent', 'Very good', 'Good', 'Acceptable', 'Poor'], ctlChart: 'Set means by date', ctlUnverified: 'Values are unverified: transcribed from the ECP extraction, please review', ctlNoMix: 'No mixes', ctlSrc: 'Source: ECP chapter 8, pp. 342-345',
   costTitle: 'Cost tracking', costNote: 'All prices are entered by you. No default prices. If a material price is missing the mix cost shows "incomplete" and no total.', costCur: 'Currency (text)', costCement: 'Cement price / ton', costWater: 'Water price / m³', costSand: 'Sand price / ton', costG1: 'Gravel 1 price / ton', costG2: 'Gravel 2 price / ton', costAdmix: 'Admixture price / litre', costExtra: 'Other production cost / m³ (labour, energy, transport)', costPrices: 'Material prices', costMixes: 'Mix cost / m³', costIncomplete: 'Incomplete, price missing', costTotalM3: 'Total / m³', costVol: 'Quantity produced (m³)', costWaste: 'Quantity wasted (m³)', costProd: 'Production cost', costWasteC: 'Waste cost', costNoMix: 'Add mixes first', costOnlyComplete: 'Production and waste cost are computed only for a mix with all prices', costMix: 'Mix', costPerM3: 'Cost/m³',
-  lbTitle: 'Cube labels (QR)', lbNote: 'The QR is generated on the device offline and holds set name, cube code, casting date and age. Print from the browser.', lbSet: 'Set', lbOpen: 'Only cubes not yet crushed', lbPrint: 'Print labels', lbNone: 'No cubes', lbDue: 'Crush',
+  lbTitle: 'Cube labels (QR)', lbNote: 'The QR is generated on the device offline and holds set name, cube code, casting date and age. Print from the browser.', lbSet: 'Set', lbOpen: 'Only cubes not yet crushed', lbPrint: 'Print labels', lbNone: 'No cubes', lbDue: 'Crush', lbPour: 'Pour date', lbProjInfo: 'Label details for this project', lbProjNote: 'Enter once per project. It is saved and shown on every label of the project. Any field can stay empty.', lbClient: 'Client', lbTech: 'Site technician', lbCons: 'Consultant engineer', lbCode: 'Cube code', lbNoProj: '(no project)',
   wzTitle: 'Problem diagnosis wizard', wzNote: 'General checks and possible causes, not a final diagnosis. Any dose or change comes from the supplier TDS and a lab trial.', wzPick: 'Pick the problem', wzChecks: 'General checks', wzMyNotes: 'Your notes (editable)', wzSave: 'Save notes',
   wz_hot: 'High concrete temperature', wz_seg: 'Segregation', wz_slump: 'Failed slump', wz_bleed: 'Excess bleeding', wz_flash: 'False / flash set', wz_harsh: 'Harsh mix / hard to pump', wz_honey: 'Honeycombing',
   wzc_hot: ['Water, aggregate and cement temperature at mixing', 'Transit and waiting time on site', 'Weather: sun and wind, aggregate covering or cooling', 'Does the supplier give hot-weather guidance for the admixture used?'],
@@ -365,15 +366,29 @@ async function renderLabels(main) {
     + '<label>' + t('lbSet') + '</label><select id="lbSet">' + sets.map(s => '<option value="' + s.id + '"' + (s.id === st.set ? ' selected' : '') + '>' + esc(s.label) + ' · ' + esc(s.date) + '</option>').join('') + '</select>'
     + '<label style="display:block;margin-top:10px"><input type="checkbox" id="lbOpen"' + (st.open ? ' checked' : '') + '>' + t('lbOpen') + '</label>'
     + '<div class="row-actions"><button class="btn" id="lbPrint">' + t('lbPrint') + '</button></div></div>';
+  const proj = set ? (set.project || '') : '';
+  const inf = (S.labelInfo || {})[proj] || {};
+  const fld = (k, lab) => '<div><label>' + lab + '</label><input type="text" data-lbf="' + k + '" value="' + esc(inf[k] || '') + '" maxlength="60"></div>';
+  if (set) html = html.replace('<div class="row-actions"><button class="btn" id="lbPrint">', () => '<h3 style="margin:14px 0 4px">' + t('lbProjInfo') + ': ' + esc(proj || t('lbNoProj')) + '</h3><div class="note">' + t('lbProjNote') + '</div>' + fld('client', t('lbClient')) + fld('tech', t('lbTech')) + fld('cons', t('lbCons')) + '<div class="row-actions"><button class="btn" id="lbPrint">');
+  const cards = ls => ls.map(l => {
+    let svg = '';
+    try { const q = qrcode(0, 'M'); q.addData(l.payload); q.make(); svg = q.createSvgTag({ cellSize: 3, margin: 1, scalable: true }); } catch (e) { svg = ''; }
+    const row = (lab, v) => '<div class="lb-r"><span class="lb-k">' + lab + '</span><span class="lb-v">' + (v ? esc(v) : '&nbsp;') + '</span></div>';
+    return '<div class="label"><div class="lb-qr">' + svg + '</div><div class="lb-txt"><b dir="ltr" class="lb-code">' + esc(l.code) + '</b>'
+      + row(t('lbClient'), l.info.client) + row(t('lbPour'), l.date) + row(t('lbDue'), l.due) + row(t('lbTech'), l.info.tech) + row(t('lbCons'), l.info.cons) + '</div></div>';
+  }).join('');
   if (fellBack) html += '<div class="msg info noprint">' + (S.lang === 'en' ? 'All cubes of this set are already crushed, so all cubes are shown.' : 'كل مكعبات العينة دي اتكسرت، فبنعرض كل المكعبات.') + '</div>';
   html += '<div class="labels-sheet">';
   if (!labs.length) html += '<div class="empty">' + t('lbNone') + '</div>';
-  labs.forEach(l => {
-    let svg = '';
-    try { const q = qrcode(0, 'M'); q.addData(l.payload); q.make(); svg = q.createSvgTag({ cellSize: 3, margin: 1, scalable: true }); } catch (e) { svg = ''; }
-    html += '<div class="label"><div class="lb-qr">' + svg + '</div><div class="lb-txt"><b dir="ltr">' + esc(l.code) + '</b><br>' + esc(l.date) + '<br>' + t('lbDue') + ' ' + esc(l.due) + '</div></div>';
-  });
+  html += cards(labs);
   main.innerHTML = html + '</div>'; xbackBind('tools');
+  $$('[data-lbf]', main).forEach(inp => {
+    inp.oninput = () => {
+      S.labelInfo = S.labelInfo || {}; const o = S.labelInfo[proj] = S.labelInfo[proj] || {};
+      o[inp.dataset.lbf] = inp.value.trim(); saveSettings();
+      $('.labels-sheet', main).innerHTML = cards(labs.map(l => Object.assign({}, l, { info: labelInfoFor(set) })));
+    };
+  });
   $('#lbSet').onchange = e => { st.set = e.target.value; EXTRA_VIEWS.labels(main); };
   $('#lbOpen').onchange = e => { st.open = e.target.checked; EXTRA_VIEWS.labels(main); };
   $('#lbPrint').onclick = () => window.print();
