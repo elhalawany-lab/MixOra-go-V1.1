@@ -212,6 +212,9 @@ const STR = {
     pdfBtn: 'تحميل PDF',
     pdfWait: 'جاري تجهيز الـ PDF...',
     pdfFail: 'تعذر إنشاء الـ PDF',
+    rpTitle: 'تقرير نتائج اختبار مقاومة الضغط', rpSet: 'المجموعة', rpDate: 'التاريخ', rpPage: 'صفحة', rpSecInfo: 'بيانات العينة', rpSecRes: 'نتائج الكسر', rpSecAvg: 'المتوسطات',
+    rpCast: 'تاريخ الصب', rpAgeDay: 'العمر (يوم)', rpKn: 'الحمل kN', rpLimSingle: 'الحد الأدنى للعينة المنفردة', rpLimAvg: 'الحد الأدنى للمتوسط', rpLimOut: 'حد العينة الشاذة', rpSamples: 'عينات',
+    rpBelow: 'أقل من الحدود', rpDiagDefault: 'مطابق للمواصفات', sfDiagHint: 'اكتب التشخيص بنفسك (اختياري). لو سيبته فاضي هيظهر في التقرير: مطابق للمواصفات', rpDiagEdit: 'نص التشخيص في التقرير (تقدر تعدله قبل الطباعة أو الـ PDF)', rpDiagReset: 'رجوع للنص التلقائي', rpSigQC: 'مهندس الجودة QC', rpSigLab: 'المعمل Lab', rpSigPM: 'مدير المشروع PM', rpUnit: 'بوحدة', rpNoLogo: '',
     cementType: 'نوع الأسمنت',
     waterExt: 'ماء خارجي (لتر/م³)',
     bkSettingsApplied: 'تمت استعادة الإعدادات والشعار من النسخة',
@@ -389,6 +392,9 @@ const STR = {
     pdfBtn: 'Download PDF',
     pdfWait: 'Preparing PDF...',
     pdfFail: 'Could not create the PDF',
+    rpTitle: 'Compressive Strength Test Report', rpSet: 'Set', rpDate: 'Date', rpPage: 'Page', rpSecInfo: 'Sample details', rpSecRes: 'Crushing results', rpSecAvg: 'Averages',
+    rpCast: 'Cast date', rpAgeDay: 'Age (days)', rpKn: 'Load kN', rpLimSingle: 'Minimum single specimen', rpLimAvg: 'Minimum average', rpLimOut: 'Outlier limit', rpSamples: 'specimens',
+    rpBelow: 'Below limits', rpDiagDefault: 'Conforms to specifications', sfDiagHint: 'Write the diagnosis yourself (optional). If left empty the report says: Conforms to specifications', rpDiagEdit: 'Diagnosis text in the report (edit before printing or PDF)', rpDiagReset: 'Reset to automatic text', rpSigQC: 'QC Engineer', rpSigLab: 'Lab', rpSigPM: 'Project Manager', rpUnit: 'unit', rpNoLogo: '',
     cementType: 'Cement type',
     waterExt: 'External water (L/m3)',
     bkSettingsApplied: 'Settings and logo restored from the backup',
@@ -1061,20 +1067,21 @@ function setForm(existing) {
       + '<label>' + t('mix') + '</label><select id="sfMix">' + opts + '</select>'
       + '<label>' + t('project') + '</label><input id="sfProj" value="' + esc(e.project || '') + '">'
       + '<label>' + t('notes') + '</label><input id="sfNotes" value="' + esc(e.notes || '') + '">'
+      + '<label>' + t('diagnosis') + '</label><textarea id="sfDiag" rows="3" style="width:100%" placeholder="' + esc(t('sfDiagHint')) + '">' + esc(e.diagnosis_text || '') + '</textarea>'
       + '<div class="row-actions"><button class="btn" id="sfSave">' + t('save') + '</button><button class="btn sec" id="sfCancel">' + t('cancel') + '</button></div>');
     $('#sfCancel', box).onclick = closeModal;
     $('#sfSave', box).onclick = async () => {
       const label = $('#sfLabel', box).value.trim(), date = $('#sfDate', box).value;
       if (!label || !date) { toast(t('fillRequired')); return; }
       if (existing) {
-        Object.assign(existing, { label, date, mix_id: $('#sfMix', box).value || null, project: $('#sfProj', box).value.trim(), notes: $('#sfNotes', box).value.trim(), updated_at: nowIso() });
+        Object.assign(existing, { label, date, mix_id: $('#sfMix', box).value || null, project: $('#sfProj', box).value.trim(), notes: $('#sfNotes', box).value.trim(), diagnosis_text: $('#sfDiag', box).value.trim(), updated_at: nowIso() });
         await dbPut('sets', existing);
       } else {
         const cr = parseNumStrict($('#sfCount', box).value);
         if (!cr.ok && !cr.empty) { toast(t('badNumber')); return; }
         const fr = parseNumStrict($('#sfFactor', box).value);
         if (!fr.ok && !fr.empty) { toast(t('badNumber')); return; }
-        await createSet({ label, date, mix_id: $('#sfMix', box).value || null, project: $('#sfProj', box).value.trim(), notes: $('#sfNotes', box).value.trim(), cast_count: cr.ok ? Math.max(1, Math.round(cr.value)) : 6,
+        await createSet({ label, date, mix_id: $('#sfMix', box).value || null, project: $('#sfProj', box).value.trim(), notes: $('#sfNotes', box).value.trim(), diagnosis_text: $('#sfDiag', box).value.trim(), cast_count: cr.ok ? Math.max(1, Math.round(cr.value)) : 6,
           ages: ($('#sfAges', box).value || '7,28').trim(), spec_shape: $('#sfShape', box).value || 'cube150', spec_factor: fr.ok ? fr.value : 1 });
       }
       closeModal(); toast(t('saved')); render();
@@ -1198,7 +1205,7 @@ async function reportView(set, mix, specs, ev, diags) {
   const groups = groupByAge(specs);
   let rows = '';
   specs.forEach(sp => {
-    rows += '<tr><td>' + esc(specCode(set, sp)) + '</td><td class="n">' + bdiLtr(sp.age_days + '') + '</td>'
+    rows += '<tr><td>' + bdiAr(specCode(set, sp)) + '</td><td class="n">' + bdiLtr(sp.age_days + '') + '</td>'
       + '<td class="n" data-rl="kn">' + (sp.load_kn != null ? bdiLtr(fmtNum(sp.load_kn, 1)) : (sp.load_raw != null ? esc(sp.load_raw) + ' ؟' : '-')) + '</td>'
       + '<td class="n">' + (sp.strength_mpa != null ? bdiLtr(fmtNum(sp.strength_mpa, 2)) : '-') + '</td>'
       + '<td class="n" data-rl="kgcm2">' + (sp.strength_mpa != null ? bdiLtr(fmtNum(sp.strength_mpa * KGCM2_PER_MPA, 0)) : '-') + '</td></tr>';
@@ -1210,43 +1217,78 @@ async function reportView(set, mix, specs, ev, diags) {
   });
   const evalTxt = (ev.status === 'fail' ? t('failP') + (ev.findings.length ? ': ' : '') : ev.status === 'insufficient' ? t('insufficient') + (ev.findings.length ? ': ' : '') : '')
     + (ev.findings.length ? summarizeFindings(ev.findings).join(' · ') : (ev.tested ? (ev.limits && !ev.limits.userSet ? t('passDefault') : t('passP')) + ' (' + verifLabel() + ')' : t('pending')));
-  const diagTxt = diags.length ? diags.map(d => t(d)).join(' · ') : t('diagNone');
+  const lim = ev.limits;
+  const limCells = lim ? [[t('rpLimSingle'), '>= ' + fmtStrength(lim.singleMin)], [t('rpLimAvg') + ' (' + lim.avgCount + ' ' + t('rpSamples') + ')', '>= ' + fmtStrength(lim.avgMin)], [t('rpLimOut'), '>= ' + fmtStrength(lim.outlierMin)]] : null;
+  const limNote = lim ? t('limitsApplied') + ' - ' + strengthUnitLabel() + '. ' + (lim.userSet ? t('limitsSrcUser') : t('limitsSrcDefault')) + (S.clauseRef ? ' - ' + S.clauseRef : '') : '';
+  const limTbl = lim ? '<div class="tbl"><table class="rep-lim"><thead><tr>' + limCells.map(c => '<th class="n">' + esc(c[0]) + '</th>').join('') + '</tr></thead><tbody><tr>' + limCells.map(c => '<td class="n">' + bdiLtr(c[1]) + '</td>').join('') + '</tr></tbody></table></div><div class="rep-note">' + esc(limNote) + '</div>' : '';
+  const belowLine = ev.status === 'fail' ? t('rpBelow') : '';
+  const autoDiag = diags.length ? diags.map(d => t(d)).join(' · ') : t('diagNone');
+  const diagTxt = (set.diagnosis_text && set.diagnosis_text.trim()) ? set.diagnosis_text.trim() : (ev.status === 'fail' ? autoDiag : t('rpDiagDefault'));
   const box = openModal(
-    '<div class="report-doc"><div class="rep-head">' + (S.logo ? '<img class="rep-logo" src="' + S.logo + '" alt="">' : '') + '<div class="rep-title">' + esc(S.brandTitle) + '</div>'
-    + '<div class="rep-meta">' + t('report') + ' - ' + esc(set.label) + '</div></div>'
-    + '<div class="tbl"><table><tbody>'
-    + '<tr><th>' + t('date') + '</th><td>' + esc(set.date) + '</td><th>' + t('mix') + '</th><td>' + esc(mix ? mix.name : '-') + '</td></tr>'
-    + '<tr><th data-rl="project">' + t('project') + '</th><td data-rl="project">' + esc(set.project || '-') + '</td><th>' + t('target') + '</th><td>' + (g ? bdiLtr(fmtNum(g, 1) + ' MPa / ' + fmtNum(g * KGCM2_PER_MPA, 0) + ' kg/cm²') : '-') + '</td></tr>'
-    + (mix ? '<tr data-rl="mix"><th>' + t('cement') + '</th><td>' + esc(mix.cement_kg || '-') + '</td><th>w/c</th><td>' + esc(mix.wc || '-') + '</td></tr>' : '')
+    '<div class="report-doc"><div class="rep-head">' + (S.logo ? '<img class="rep-logo" src="' + S.logo + '" alt="">' : '<span></span>') + '<div class="rep-tt"><div class="rep-title">' + t('rpTitle') + '</div>'
+    + '<div class="rep-meta">' + t('rpSet') + ': ' + bdiAr(set.label) + ' &nbsp;|&nbsp; ' + t('rpDate') + ': ' + bdiLtr(todayStr()) + '</div></div></div>'
+    + '<h3 class="rep-h">' + t('rpSecInfo') + '</h3><div class="tbl"><table class="rep-info"><tbody>'
+    + '<tr><th data-rl="project">' + t('project') + '</th><td data-rl="project">' + bdiAr(set.project || '-') + '</td><th>' + t('mix') + '</th><td>' + bdiLtr(mix ? mix.name : '-') + '</td></tr>'
+    + '<tr><th>' + t('rpCast') + '</th><td>' + bdiLtr(set.date) + '</td><th>' + t('target') + '</th><td>' + (g ? bdiLtr(fmtNum(g, 1) + ' MPa / ' + fmtNum(g * KGCM2_PER_MPA, 0) + ' kg/cm²') : '-') + '</td></tr>'
+    + (mix && mix.cement_kg ? '<tr data-rl="mix"><th>' + t('cement') + '</th><td>' + esc(mix.cement_kg || '-') + '</td><th>w/c</th><td>' + esc(mix.wc || '-') + '</td></tr>' : '')
     + (mix && (mix.gravel1_kg != null || mix.gravel2_kg != null) ? '<tr data-rl="mix"><th>' + t('gravel1') + '</th><td>' + esc(mix.gravel1_kg ?? '-') + '</td><th>' + t('gravel2') + '</th><td>' + esc(mix.gravel2_kg ?? '-') + '</td></tr>' : (mix && mix.gravel_kg != null ? '<tr data-rl="mix"><th>' + t('gravel') + '</th><td>' + esc(mix.gravel_kg) + '</td><th></th><td></td></tr>' : ''))
     + '</tbody></table></div>'
-    + '<div class="tbl"><table><thead><tr><th>' + t('label') + '</th><th class="n">' + t('age') + '</th><th class="n" data-rl="kn">kN</th><th class="n">MPa</th><th class="n" data-rl="kgcm2">kg/cm²</th></tr></thead><tbody>' + rows + '</tbody></table></div>'
-    + '<div data-rl="avgs"><h3>' + t('avg28').split(' ')[0] + '</h3><div class="tbl"><table><thead><tr><th class="n">' + t('age') + '</th><th class="n">MPa</th><th class="n" data-rl="kgcm2">kg/cm²</th></tr></thead><tbody>' + avgs + '</tbody></table></div></div>'
-    + '<div data-rl="eval"><h3>' + t('evalTitle') + '</h3>' + limitsLine(ev) + '<div class="msg warn">' + esc(evalTxt) + '</div><div class="msg ' + (S.verification === 'verified' ? 'ok' : 'warn') + '">' + verifNote() + '</div>'
-    + '</div><div data-rl="diag"><h3>' + t('diagnosis') + '</h3><p>' + esc(diagTxt) + '</p></div>'
-    + '<div class="rep-sig" data-rl="sig"><div>QC<br><br>________</div><div>Lab<br><br>________</div><div>PM<br><br>________</div></div></div>'
-    + '<div class="noprint rl-tog" style="margin-top:12px"><div class="note">' + t('repToggles') + '</div>' + ['project', 'mix', 'kn', 'kgcm2', 'avgs', 'eval', 'diag', 'sig'].map(k => '<label class="rl-opt"><input type="checkbox" data-rlk="' + k + '"' + ((S.repHide || {})[k] ? '' : ' checked') + '>' + t('rt_' + k) + '</label>').join('') + '</div><div class="row-actions noprint" style="margin-top:14px"><button class="btn" id="rpPdf">' + t('pdfBtn') + '</button><button class="btn sec" id="rpPrint">' + t('print') + '</button><button class="btn sec" id="rpShare">' + t('share') + '</button><button class="btn sec" id="rpClose">' + t('close') + '</button></div>');
+    + '<h3 class="rep-h">' + t('rpSecRes') + '</h3><div class="tbl"><table class="rep-res"><thead><tr><th>' + t('label') + '</th><th class="n">' + t('rpAgeDay') + '</th><th class="n" data-rl="kn">' + t('rpKn') + '</th><th class="n">MPa</th><th class="n" data-rl="kgcm2">kg/cm²</th></tr></thead><tbody>' + rows + '</tbody></table></div>'
+    + '<div data-rl="avgs"><h3 class="rep-h">' + t('rpSecAvg') + '</h3><div class="tbl"><table class="rep-avg"><thead><tr><th class="n">' + t('rpAgeDay') + '</th><th class="n">MPa</th><th class="n" data-rl="kgcm2">kg/cm²</th></tr></thead><tbody>' + avgs + '</tbody></table></div></div>'
+    + '<div data-rl="eval"><h3 class="rep-h">' + t('evalTitle') + '</h3>' + limTbl + (belowLine ? '<div class="rep-fail">' + esc(belowLine) + '</div>' : '')
+    + '</div><div data-rl="diag"><h3 class="rep-h">' + t('diagnosis') + '</h3><div class="rep-diag" id="rpDiagView">' + esc(diagTxt) + '</div></div>'
+    + '<div class="rep-sig" data-rl="sig"><div>' + esc(t('rpSigQC')) + '</div><div>' + esc(t('rpSigLab')) + '</div><div>' + esc(t('rpSigPM')) + '</div></div></div>'
+    + '<div class="noprint" style="margin-top:12px" data-diagbox><label for="rpDiagTx" style="font-weight:700;font-size:13px">' + t('rpDiagEdit') + '</label><textarea id="rpDiagTx" rows="3" style="width:100%;margin-top:4px">' + esc(diagTxt) + '</textarea><button class="btn sec small" id="rpDiagReset" type="button" style="margin-top:6px">' + t('rpDiagReset') + '</button></div><div class="noprint rl-tog" style="margin-top:12px"><div class="note">' + t('repToggles') + '</div>' + ['project', 'mix', 'kn', 'kgcm2', 'avgs', 'eval', 'diag', 'sig'].map(k => '<label class="rl-opt"><input type="checkbox" data-rlk="' + k + '"' + ((S.repHide || {})[k] ? '' : ' checked') + '>' + t('rt_' + k) + '</label>').join('') + '</div><div class="row-actions noprint" style="margin-top:14px"><button class="btn" id="rpPdf">' + t('pdfBtn') + '</button><button class="btn sec" id="rpPrint">' + t('print') + '</button><button class="btn sec" id="rpShare">' + t('share') + '</button><button class="btn sec" id="rpClose">' + t('close') + '</button></div>');
   const applyRl = () => { const h = S.repHide || {}; $$('[data-rl]', box).forEach(el => { el.style.display = h[el.dataset.rl] ? 'none' : ''; }); };
   $$('[data-rlk]', box).forEach(cb => cb.onchange = () => { S.repHide = Object.assign({}, S.repHide, { [cb.dataset.rlk]: !cb.checked }); saveSettings(); applyRl(); });
   applyRl();
   $('#rpClose', box).onclick = closeModal;
+  let diagCur = diagTxt;
+  const diagTx = $('#rpDiagTx', box), diagView = $('#rpDiagView', box);
+  const syncDiag = () => { diagCur = diagTx.value.trim() ? diagTx.value : diagTxt; diagView.textContent = diagCur; };
+  diagTx.oninput = syncDiag;
+  $('#rpDiagReset', box).onclick = () => { diagTx.value = diagTxt; syncDiag(); };
   $('#rpPrint', box).onclick = () => window.print();
   $('#rpPdf', box).onclick = async () => {
-    if (typeof html2canvas !== 'function' || !(window.jspdf && window.jspdf.jsPDF)) { toast(t('pdfFail')); return; }
+    if (!(window.jspdf && window.jspdf.jsPDF) || !window.MxPdf || !window.MXFONTS) { toast(t('pdfFail')); return; }
     toast(t('pdfWait'));
     try {
-      const doc = $('.report-doc', box);
-      const canvas = await html2canvas(doc, { scale: 2, backgroundColor: '#ffffff', useCORS: true });
-      const pdf = new window.jspdf.jsPDF('p', 'mm', 'a4');
-      const pw = pdf.internal.pageSize.getWidth(), ph = pdf.internal.pageSize.getHeight();
-      const iw = pw - 20, ih = canvas.height * iw / canvas.width;
-      const img = canvas.toDataURL('image/jpeg', 0.92);
-      let left = ih, pos = 10;
-      pdf.addImage(img, 'JPEG', 10, pos, iw, ih);
-      left -= (ph - 20);
-      while (left > 0) { pdf.addPage(); pos = left - ih + 10; pdf.addImage(img, 'JPEG', 10, pos, iw, ih); left -= (ph - 20); }
+      const h = S.repHide || {};
+      const rtl = S.lang !== 'en';
+      let logo = null;
+      if (S.logo) {
+        logo = await new Promise(res => { const im = new Image(); im.onload = () => res({ dataUrl: S.logo, w: im.naturalWidth || 1, h: im.naturalHeight || 1 }); im.onerror = () => res(null); im.src = S.logo; });
+      }
+      const num = (v, dp) => (v != null ? fmtNum(v, dp) : '-');
+      const rowsD = specs.map(sp => [specCode(set, sp), String(sp.age_days),
+        sp.load_kn != null ? fmtNum(sp.load_kn, 1) : (sp.load_raw != null ? String(sp.load_raw) + ' ?' : '-'),
+        sp.strength_mpa != null ? fmtNum(sp.strength_mpa, 2) : '-',
+        sp.strength_mpa != null ? fmtNum(sp.strength_mpa * KGCM2_PER_MPA, 0) : '-']);
+      const avgsD = [];
+      Object.keys(groups).forEach(age => { const vals = groupStrengths(groups[age]); if (vals.length) avgsD.push([String(age), fmtNum(avg(vals), 2), fmtNum(avg(vals) * KGCM2_PER_MPA, 0)]); });
+      const info = [];
+      const first = [];
+      if (!h.project) first.push(t('project'), set.project || '-');
+      first.push(t('mix'), mix ? mix.name : '-');
+      if (first.length === 2) first.push('', '');
+      info.push(first);
+      info.push([t('rpCast'), set.date, t('target'), g ? fmtNum(g, 1) + ' MPa / ' + fmtNum(g * KGCM2_PER_MPA, 0) + ' kg/cm²' : '-']);
+      if (!h.mix && mix) {
+        if (mix.cement_kg) info.push([t('cement'), String(mix.cement_kg), 'w/c', String(mix.wc || '-')]);
+        if (mix.gravel1_kg != null || mix.gravel2_kg != null) info.push([t('gravel1'), String(mix.gravel1_kg ?? '-'), t('gravel2'), String(mix.gravel2_kg ?? '-')]);
+        else if (mix.gravel_kg != null) info.push([t('gravel'), String(mix.gravel_kg), '', '']);
+      }
+      const data = {
+        rtl, L: { set: t('rpSet'), date: t('rpDate'), page: t('rpPage'), secInfo: t('rpSecInfo'), secRes: t('rpSecRes'), secAvg: t('rpSecAvg'), secEval: t('evalTitle'), secDiag: t('diagnosis'), code: t('label'), age: t('rpAgeDay'), kn: t('rpKn') },
+        title: t('rpTitle'), setLabel: set.label, date: todayStr(), info, rows: rowsD, showKn: !h.kn, showKg: !h.kgcm2,
+        avgs: avgsD, showAvgs: !h.avgs,
+        limits: limCells ? { cells: limCells, note: limNote } : null,
+        evalLine: belowLine ? { text: belowLine, fail: true } : null, showEval: !h.eval,
+        diag: diagCur, showDiag: !h.diag, showSig: !h.sig, sig: [t('rpSigQC'), t('rpSigLab'), t('rpSigPM')], logo
+      };
+      const pdf = window.MxPdf.build(window.jspdf.jsPDF, data);
       pdf.save((set.label || 'report') + '.pdf');
-    } catch (e) { toast(t('pdfFail')); }
+    } catch (e) { console.error(e); toast(t('pdfFail')); }
   };
   const summary = S.brandTitle + ' - ' + set.label + ' (' + set.date + ')\n' + (mix ? mix.name + ' ' : '') + evalTxt;
   $('#rpShare', box).onclick = async () => {
