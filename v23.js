@@ -31,10 +31,10 @@
   const T = {
     ar: { title: 'ملخص متابعة المجموعة', date: 'تاريخ الصب', project: 'المشروع', mix: 'الخلطة', target: 'المقاومة المستهدفة', count: 'عدد العينات', total: 'إجمالي العينات', crushed: 'تم الكسر', left: 'المتبقي',
       age: 'عمر', days: 'أيام', ageUnk: 'عمر غير مؤكد', avg: 'متوسط المقاومة', tgt: 'المقاومة المستهدفة', pct: 'النسبة من المقاومة المستهدفة', sample: 'رقم العينة', reading: 'القراءة', ver: 'نسبة التحقق', state: 'حالة العينة', photo: 'صورة', w: 'الوزن (جم)',
-      ok: 'مطابقة', bad: 'غير مطابقة', na: 'غير مقيّم', unc: 'غير مؤكد', note: 'هذا تقييم حسب هدف المجموعة وليس حكماً نهائياً بقبول الخرسانة.', uncNote: 'بيانات مستوردة من ورق المصنع: الحقول غير المقروءة تُركت فارغة وهذه المجموعة محتاجة تأكيد.', none: 'لا يوجد', tests: 'تفاصيل نتائج العينات' },
+      ok: 'أعلى من هدف المجموعة (مبدئي)', bad: 'أقل من هدف المجموعة (مبدئي)', na: 'غير مقيّم', unc: 'غير مؤكد', note: 'مقارنة مبدئية برقم هدف المجموعة فقط. مش قبول ولا رفض للخرسانة، والحكم النهائي للمهندس.', uncNote: 'بيانات مستوردة من ورق المصنع: الحقول غير المقروءة تُركت فارغة وهذه المجموعة محتاجة تأكيد.', none: 'لا يوجد', tests: 'تفاصيل نتائج العينات' },
     en: { title: 'Group follow-up summary', date: 'Cast date', project: 'Project', mix: 'Mix', target: 'Target strength', count: 'Specimens', total: 'Total', crushed: 'Crushed', left: 'Remaining',
       age: 'Age', days: 'days', ageUnk: 'Age unconfirmed', avg: 'Average strength', tgt: 'Target strength', pct: '% of target', sample: 'Specimen', reading: 'Reading', ver: 'Verification', state: 'Status', photo: 'Photo', w: 'Weight (g)',
-      ok: 'Conforming', bad: 'Not conforming', na: 'Not evaluated', unc: 'Unconfirmed', note: 'This is an evaluation against the group target, not a final acceptance decision.', uncNote: 'Imported from plant sheets: unreadable fields were left empty and this group needs confirmation.', none: 'None', tests: 'Specimen results' }
+      ok: 'Above group target (preliminary)', bad: 'Below group target (preliminary)', na: 'Not evaluated', unc: 'Unconfirmed', note: 'Preliminary comparison with the group target number only. Not acceptance or rejection of the concrete; the final decision is the engineer\'s.', uncNote: 'Imported from plant sheets: unreadable fields were left empty and this group needs confirmation.', none: 'None', tests: 'Specimen results' }
   };
   const L = k => (T[S.lang === 'en' ? 'en' : 'ar'] || T.ar)[k];
 
@@ -69,7 +69,7 @@
           + '<div><span>' + L('avg') + '</span><b>' + bdiLtr(fmtStrength(a) + ' ' + strengthUnitLabel()) + '</b></div>'
           + '<div><span>' + L('tgt') + '</span><b>' + (g ? bdiLtr(fmtStrength(g)) : '-') + '</b></div>'
           + '<div><span>' + L('pct') + '</span><b>' + (pct != null ? bdiLtr(pct + '%') : '-') + '</b></div></div>';
-        if (g && ageNum >= 28) h += '<div class="cl-bar ' + (a >= g ? 'cl-ok' : 'cl-bad') + '">' + (a >= g ? '✓ ' + L('ok') : '✕ ' + L('bad')) + '</div>';
+        if (g && ageNum >= 28) h += '<div class="cl-bar ' + (set.unconfirmed ? 'cl-na' : (a >= g ? 'cl-ok' : 'cl-bad')) + '">' + (a >= g ? '↑ ' + L('ok') : '↓ ' + L('bad')) + '</div>';
         else h += '<div class="cl-bar cl-na">' + L('na') + '</div>';
         h += '</div>';
       });
@@ -79,7 +79,7 @@
       specs.forEach(sp => {
         const has = sp.strength_mpa != null, pc = has && g ? sp.strength_mpa / g * 100 : null;
         let pill = '<span class="cl-pill cl-na">' + L('na') + '</span>';
-        if (has && g && sp.age_days >= 28) pill = sp.strength_mpa >= g ? '<span class="cl-pill cl-ok">✓ ' + L('ok') + '</span>' : '<span class="cl-pill cl-bad">✕ ' + L('bad') + '</span>';
+        if (has && g && sp.age_days >= 28) { const up = sp.strength_mpa >= g, cls = (set.unconfirmed || sp.unconfirmed) ? 'cl-na' : (up ? 'cl-ok' : 'cl-bad'); pill = '<span class="cl-pill ' + cls + '">' + (up ? '↑ ' + L('ok') : '↓ ' + L('bad')) + '</span>'; }
         h += '<tr><td><b>' + bdiLtr(String(sp.n).padStart(2, '0')) + '</b></td><td>' + (has ? bdiLtr(fmtStrength(sp.strength_mpa)) : '-') + '</td><td>' + (pc != null ? bdiLtr(pc.toFixed(1) + '%') : '-') + '</td><td>' + pill + '</td>'
           + '<td>' + (sp.photo ? '<img class="cl-th" data-v23ph="' + sp.id + '" src="' + sp.photo + '" alt="">' : '-') + '</td></tr>';
       });
