@@ -2189,10 +2189,14 @@ async function syncImport(file) {
   try { data = JSON.parse(await file.text()); } catch (e) { toast(t('fileBad')); return; }
   if (!data || (data.app !== SYNC_FILE_APP && data.app !== BACKUP_FILE_APP) || !data.tables) { toast(t('fileBad')); return; }
   const isFull = data.app === BACKUP_FILE_APP, TBL = isFull ? ALL_TABLES : TABLES;
-  // 1) backup first
-  const backup = {};
-  for (const name of ALL_TABLES) backup[name] = await dbAll(name);
-  downloadJson({ app: BACKUP_FILE_APP, version: BACKUP_FILE_VER, exported_at: nowIso(), note: 'auto-backup-before-import', tables: backup }, 'mixora-backup-before-import-' + todayStr() + '.json');
+  // 1) validate the whole file before any write; reject it untouched if anything is malformed
+  if (typeof data.tables !== 'object' || Array.isArray(data.tables)) { toast(t('fileBad')); return; }
+  for (const name of TBL) {
+    const rows = data.tables[name];
+    if (rows === undefined) continue;
+    if (!Array.isArray(rows) || rows.some(r => !r || typeof r !== 'object' || Array.isArray(r) || typeof r.id !== 'string' || !r.id)) { toast(t('fileBad')); return; }
+  }
+  if (data.settings !== undefined && (!data.settings || typeof data.settings !== 'object' || Array.isArray(data.settings))) { toast(t('fileBad')); return; }
   // 2) merge: newer updated_at wins; both changed since lastSyncAt + different content => conflict
   const conflicts = []; let added = 0, updated = 0, skipped = 0;
   for (const name of TBL) {
@@ -2211,13 +2215,12 @@ async function syncImport(file) {
   if (isFull && data.settings && typeof data.settings === 'object') {
     const keepBackup = S.lastBackupAt;
     S = mergeSettings(data.settings);
-    S.lastBackupAt = keepBackup; S.lastSyncAt = Date.now();
+    S.lastBackupAt = keepBackup;
     saveSettings(); applyShell();
     toast(t('bkSettingsApplied'));
   }
   if (conflicts.length) return showConflicts(conflicts, { added, updated, skipped });
-  S.lastSyncAt = Date.now(); saveSettings();
-  toast(t('importedOk') + ' (+' + added + ' ↑' + updated + ')'); toast(t('backupSaved')); render();
+  toast(t('importedOk') + ' (+' + added + ' ↑' + updated + ')'); render();
 }
 function showConflicts(conflicts, stats) {
   let html = '<h3>' + t('conflicts') + ' (' + conflicts.length + ')</h3><div class="note">' + t('importQ') + '</div>';
@@ -2237,7 +2240,6 @@ function showConflicts(conflicts, stats) {
   });
   $('#cfApply', box).onclick = async () => {
     for (const c of conflicts) if (c.pick === 'incoming') await dbPut(c.table, c.incoming);
-    S.lastSyncAt = Date.now(); saveSettings();
     closeModal(); toast(t('importedOk') + ' (+' + stats.added + ' ↑' + (stats.updated + conflicts.length) + ')'); render();
   };
 }
