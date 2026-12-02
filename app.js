@@ -1745,7 +1745,7 @@ async function renderMore(main) {
     + '<div class="row-actions"><button class="btn" id="stSave">' + t('save') + '</button></div>'
     + '<div class="note" style="margin-top:12px">' + t('aboutVer') + '</div></div>';
   let swCache = '-'; try { swCache = (await caches.keys()).filter(x => /^mixora-go-/.test(x)).join(', ') || '-'; } catch (e) {}
-  html += '<div class="card"><div class="note" id="appVer" style="text-align:center">MixOra Go ' + bdiLtr(APP_VERSION) + ' · cache ' + bdiLtr(swCache) + '</div></div>';
+  html += '<div class="card"><div class="note" id="appVer" dir="ltr" style="text-align:center;direction:ltr">MixOra Go ' + esc(APP_VERSION) + ' · cache ' + esc(swCache) + '</div></div>';
   main.innerHTML = html;
   drawKpiChart($('#kpiChart'), k.perMix);
   $('#syExport').onclick = syncExport;
