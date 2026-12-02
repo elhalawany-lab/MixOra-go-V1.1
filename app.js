@@ -1067,21 +1067,28 @@ function setForm(existing) {
       + '<label>' + t('mix') + '</label><select id="sfMix">' + opts + '</select>'
       + '<label>' + t('project') + '</label><input id="sfProj" value="' + esc(e.project || '') + '">'
       + '<label>' + t('notes') + '</label><input id="sfNotes" value="' + esc(e.notes || '') + '">'
+      + '<div class="note" style="margin-top:8px;font-weight:700">' + t('freshTitle') + '</div>'
+      + '<div class="grid2"><div><label>' + t('slumpMm') + '</label><input id="sfSlump" type="text" inputmode="decimal" value="' + esc(e.slump_mm != null ? e.slump_mm : '') + '"></div>'
+      + '<div><label>' + t('tempC') + '</label><input id="sfTemp" type="text" inputmode="decimal" value="' + esc(e.temp_c != null ? e.temp_c : '') + '"></div></div>'
+      + '<label>' + t('pourTime') + '</label><input id="sfPTime" type="time" value="' + esc(e.pour_time || '') + '">'
       + '<label>' + t('diagnosis') + '</label><textarea id="sfDiag" rows="3" style="width:100%" placeholder="' + esc(t('sfDiagHint')) + '">' + esc(e.diagnosis_text || '') + '</textarea>'
       + '<div class="row-actions"><button class="btn" id="sfSave">' + t('save') + '</button><button class="btn sec" id="sfCancel">' + t('cancel') + '</button></div>');
     $('#sfCancel', box).onclick = closeModal;
     $('#sfSave', box).onclick = async () => {
       const label = $('#sfLabel', box).value.trim(), date = $('#sfDate', box).value;
       if (!label || !date) { toast(t('fillRequired')); return; }
+      const fsl = parseNumStrict($('#sfSlump', box).value), ftp = parseNumStrict($('#sfTemp', box).value);
+      if ((!fsl.ok && !fsl.empty) || (!ftp.ok && !ftp.empty)) { toast(t('badNumber')); return; }
+      const fresh = { slump_mm: fsl.ok ? fsl.value : null, temp_c: ftp.ok ? ftp.value : null, pour_time: $('#sfPTime', box).value || '' };
       if (existing) {
-        Object.assign(existing, { label, date, mix_id: $('#sfMix', box).value || null, project: $('#sfProj', box).value.trim(), notes: $('#sfNotes', box).value.trim(), diagnosis_text: $('#sfDiag', box).value.trim(), updated_at: nowIso() });
+        Object.assign(existing, { label, date, mix_id: $('#sfMix', box).value || null, project: $('#sfProj', box).value.trim(), notes: $('#sfNotes', box).value.trim(), diagnosis_text: $('#sfDiag', box).value.trim(), updated_at: nowIso() }, fresh);
         await dbPut('sets', existing);
       } else {
         const cr = parseNumStrict($('#sfCount', box).value);
         if (!cr.ok && !cr.empty) { toast(t('badNumber')); return; }
         const fr = parseNumStrict($('#sfFactor', box).value);
         if (!fr.ok && !fr.empty) { toast(t('badNumber')); return; }
-        await createSet({ label, date, mix_id: $('#sfMix', box).value || null, project: $('#sfProj', box).value.trim(), notes: $('#sfNotes', box).value.trim(), diagnosis_text: $('#sfDiag', box).value.trim(), cast_count: cr.ok ? Math.max(1, Math.round(cr.value)) : 6,
+        await createSet({ label, date, mix_id: $('#sfMix', box).value || null, project: $('#sfProj', box).value.trim(), notes: $('#sfNotes', box).value.trim(), diagnosis_text: $('#sfDiag', box).value.trim(), slump_mm: fresh.slump_mm, temp_c: fresh.temp_c, pour_time: fresh.pour_time, cast_count: cr.ok ? Math.max(1, Math.round(cr.value)) : 6,
           ages: ($('#sfAges', box).value || '7,28').trim(), spec_shape: $('#sfShape', box).value || 'cube150', spec_factor: fr.ok ? fr.value : 1 });
       }
       closeModal(); toast(t('saved')); render();
@@ -1090,6 +1097,13 @@ function setForm(existing) {
 }
 
 // ---------- set detail ----------
+function freshLine(set) {
+  const p = [];
+  if (set.slump_mm != null) p.push(t('slumpMm') + ' ' + bdiLtr(fmtNum(set.slump_mm, 0)));
+  if (set.temp_c != null) p.push(t('tempC') + ' ' + bdiLtr(fmtNum(set.temp_c, 1)));
+  if (set.pour_time) p.push(t('pourTime') + ' ' + bdiLtr(set.pour_time));
+  return p.join(' · ');
+}
 async function renderSetDetail(main, setId) {
   const { set, mix, specs } = await setWithDetails(setId);
   if (!set) { go('sets'); return; }
@@ -1100,7 +1114,8 @@ async function renderSetDetail(main, setId) {
     + '<button class="btn sec small" id="sdEdit">' + t('edit') + '</button><button class="btn sec small" id="sdArc">' + t(set.archived ? 'unarchive' : 'archive') + '</button><button class="btn danger small" id="sdDel">' + t('del') + '</button></div>';
   html += '<div class="card"><h2>' + bdiAr(set.label) + ' ' + badge + '</h2><div class="note" style="margin-bottom:6px">' + verifNote() + '</div><div class="note" style="margin-bottom:6px">' + t('evalPrelim') + '</div><div class="note">'
     + bdiLtr(set.date) + ' · ' + bdiAr(mix ? mix.name : '-') + (g ? ' (' + fmtStrength(g) + ' ' + strengthUnitLabel() + ')' : '')
-    + (set.project ? ' · ' + bdiAr(set.project) : '') + (set.notes ? '<br>' + bdiAr(set.notes) : '') + '</div></div>';
+    + (set.project ? ' · ' + bdiAr(set.project) : '') + (set.notes ? '<br>' + bdiAr(set.notes) : '')
+    + (freshLine(set) ? '<br>' + freshLine(set) : '') + '</div></div>';
   html += '<div class="card"><h3>' + t('enterResults') + ' <span class="badge mut">' + ev.tested + '/' + ev.total + '</span></h3><div class="tbl"><table><thead><tr>'
     + '<th>' + t('label') + '</th><th class="n">' + t('load') + ' (' + loadUnitLabel() + ')</th><th class="n">' + t('strength') + ' (' + strengthUnitLabel() + ')</th></tr></thead><tbody>';
   const rawSpecs = specs.filter(sp => sp.load_raw != null && sp.load_kn == null);
@@ -1229,7 +1244,8 @@ async function reportView(set, mix, specs, ev, diags) {
     + '<div class="rep-meta">' + t('rpSet') + ': ' + bdiAr(set.label) + ' &nbsp;|&nbsp; ' + t('rpDate') + ': ' + bdiLtr(todayStr()) + '</div></div></div>'
     + '<h3 class="rep-h">' + t('rpSecInfo') + '</h3><div class="tbl"><table class="rep-info"><tbody>'
     + '<tr><th data-rl="project">' + t('project') + '</th><td data-rl="project">' + bdiAr(set.project || '-') + '</td><th>' + t('mix') + '</th><td>' + bdiLtr(mix ? mix.name : '-') + '</td></tr>'
-    + '<tr><th>' + t('rpCast') + '</th><td>' + bdiLtr(set.date) + '</td><th>' + t('target') + '</th><td>' + (g ? bdiLtr(fmtNum(g, 1) + ' MPa / ' + fmtNum(g * KGCM2_PER_MPA, 0) + ' kg/cm²') : '-') + '</td></tr>'
+    + '<tr><th>' + t('rpCast') + '</th><td>' + bdiLtr(set.date + (set.pour_time ? '  ' + set.pour_time : '')) + '</td><th>' + t('target') + '</th><td>' + (g ? bdiLtr(fmtNum(g, 1) + ' MPa / ' + fmtNum(g * KGCM2_PER_MPA, 0) + ' kg/cm²') : '-') + '</td></tr>'
+    + (set.slump_mm != null || set.temp_c != null || set.pour_time ? '<tr data-rl="fresh"><th>' + t('slumpMm') + '</th><td>' + (set.slump_mm != null ? bdiLtr(fmtNum(set.slump_mm, 0)) : '-') + '</td><th>' + t('tempC') + '</th><td>' + (set.temp_c != null ? bdiLtr(fmtNum(set.temp_c, 1)) : '-') + '</td></tr>' : '')
     + (mix && mix.cement_kg ? '<tr data-rl="mix"><th>' + t('cement') + '</th><td>' + esc(mix.cement_kg || '-') + '</td><th>w/c</th><td>' + esc(mix.wc || '-') + '</td></tr>' : '')
     + (mix && (mix.gravel1_kg != null || mix.gravel2_kg != null) ? '<tr data-rl="mix"><th>' + t('gravel1') + '</th><td>' + esc(mix.gravel1_kg ?? '-') + '</td><th>' + t('gravel2') + '</th><td>' + esc(mix.gravel2_kg ?? '-') + '</td></tr>' : (mix && mix.gravel_kg != null ? '<tr data-rl="mix"><th>' + t('gravel') + '</th><td>' + esc(mix.gravel_kg) + '</td><th></th><td></td></tr>' : ''))
     + '</tbody></table></div>'
@@ -1272,7 +1288,10 @@ async function reportView(set, mix, specs, ev, diags) {
       first.push(t('mix'), mix ? mix.name : '-');
       if (first.length === 2) first.push('', '');
       info.push(first);
-      info.push([t('rpCast'), set.date, t('target'), g ? fmtNum(g, 1) + ' MPa / ' + fmtNum(g * KGCM2_PER_MPA, 0) + ' kg/cm²' : '-']);
+      info.push([t('rpCast'), set.date + (set.pour_time ? '  ' + set.pour_time : ''), t('target'), g ? fmtNum(g, 1) + ' MPa / ' + fmtNum(g * KGCM2_PER_MPA, 0) + ' kg/cm²' : '-']);
+      if (set.slump_mm != null || set.temp_c != null || set.pour_time) {
+        info.push([t('slumpMm'), set.slump_mm != null ? fmtNum(set.slump_mm, 0) : '-', t('tempC'), set.temp_c != null ? fmtNum(set.temp_c, 1) : '-']);
+      }
       if (!h.mix && mix) {
         if (mix.cement_kg) info.push([t('cement'), String(mix.cement_kg), 'w/c', String(mix.wc || '-')]);
         if (mix.gravel1_kg != null || mix.gravel2_kg != null) info.push([t('gravel1'), String(mix.gravel1_kg ?? '-'), t('gravel2'), String(mix.gravel2_kg ?? '-')]);
