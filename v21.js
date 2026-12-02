@@ -381,4 +381,54 @@ async function v21MonthlyPdf(m) {
 }
 EXTRA_VIEWS.monthly = renderMonthly;
 
+// ---------------- labels: PDF sheet (phone browsers often print a blank page, so give a real PDF) ----------------
+async function v21LabelsPdf(labs, shareIt) {
+  if (!(window.jspdf && window.jspdf.jsPDF) || !window.MxPdf || !window.MXFONTS) { toast(t('pdfFail')); return; }
+  if (!labs.length) return;
+  toast(t('pdfWait'));
+  try {
+    const pdf = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait', compress: true });
+    const F = window.MXFONTS, rtl = S.lang !== 'en';
+    [['ar-Regular', 'MxAr', 'normal'], ['ar-Bold', 'MxAr', 'bold'], ['la-Regular', 'MxLa', 'normal'], ['la-Bold', 'MxLa', 'bold']].forEach(([n, fam, st]) => { pdf.addFileToVFS(n + '.ttf', F[n]); pdf.addFont(n + '.ttf', fam, st, 'Identity-H'); });
+    const isAr = ch => { const c = ch.codePointAt(0); return (c >= 1536 && c <= 1791) || (c >= 64336 && c <= 65023) || (c >= 65136 && c <= 65279) || c === 8204 || c === 8205; };
+    const segs = s => { const out = []; let cur = null; for (const ch of s) { const c = ch.codePointAt(0), a = isAr(ch) || ((c === 32 || c === 160) && cur && cur.ar); if (cur && cur.ar === a) cur.t += ch; else { cur = { ar: a, t: ch }; out.push(cur); } } return out; };
+    const txt = (str, x, y, size, bold, right) => {
+      const vis = window.MxPdf.visual(String(str), 'auto'); pdf.setFontSize(size);
+      let w = 0; segs(vis).forEach(g => { pdf.setFont(g.ar ? 'MxAr' : 'MxLa', bold ? 'bold' : 'normal'); w += pdf.getTextWidth(g.t); });
+      let px = right ? x - w : x; pdf.setTextColor(0, 0, 0);
+      segs(vis).forEach(g => { pdf.setFont(g.ar ? 'MxAr' : 'MxLa', bold ? 'bold' : 'normal'); pdf.text(g.t, px, y, { isInputVisual: true, isOutputVisual: true, isInputRtl: false, isOutputRtl: false }); px += pdf.getTextWidth(g.t); });
+    };
+    const CW = 63, CH = 34, COLS = 3, ROWS = 8, X0 = (210 - CW * COLS) / 2, Y0 = 12, QS = 26;
+    labs.forEach((l, i) => {
+      if (i && i % (COLS * ROWS) === 0) pdf.addPage();
+      const k = i % (COLS * ROWS), cx = X0 + (k % COLS) * CW, cy = Y0 + Math.floor(k / COLS) * CH;
+      pdf.setDrawColor(150, 150, 150); pdf.setLineWidth(0.2); pdf.rect(cx + 1, cy + 1, CW - 2, CH - 2);
+      const q = qrcode(0, 'M'); q.addData(l.payload); q.make();
+      const n = q.getModuleCount(), m = QS / (n + 2);
+      const qx = rtl ? cx + CW - 3 - QS : cx + 3, qy = cy + (CH - QS) / 2;
+      pdf.setFillColor(0, 0, 0);
+      for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) pdf.rect(qx + (c + 1) * m, qy + (r + 1) * m, m + 0.02, m + 0.02, 'F');
+      const tx = rtl ? qx - 2 : qx + QS + 2;
+      txt(l.code, tx, cy + 12, 9, true, rtl); txt(l.date, tx, cy + 18, 8, false, rtl); txt(t('lbDue') + ' ' + l.due, tx, cy + 24, 8, false, rtl);
+    });
+    const name = 'MixOra-labels.pdf';
+    const blob = pdf.output('blob');
+    if (shareIt && navigator.canShare) {
+      const file = new File([blob], name, { type: 'application/pdf' });
+      if (navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: name }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+    }
+    pdf.save(name);
+  } catch (e) { console.error(e); toast(t('mrPdfFail')); }
+}
+(function () {
+  const orig = EXTRA_VIEWS.labels;
+  EXTRA_VIEWS.labels = async function (main) {
+    await orig(main);
+    const row = main.querySelector('#lbPrint') && main.querySelector('#lbPrint').parentNode; if (!row || main.querySelector('#lbPdf')) return;
+    const b = document.createElement('button'); b.className = 'btn sec'; b.id = 'lbPdf'; b.textContent = S.lang === 'en' ? 'PDF sheet (share / save)' : 'ملف PDF (مشاركة / حفظ)';
+    row.appendChild(b);
+    b.onclick = async () => { const [sets, specs] = await Promise.all([dbAll('sets'), dbAll('specimens')]); const st = XS.lb, set = sets.find(x => x.id === st.set); if (set) v21LabelsPdf(labelsFor(set, specs, st.open), true); };
+  };
+})();
+
 if (typeof module !== 'undefined') module.exports = { v21Trend, v21SetAgeAvg };
