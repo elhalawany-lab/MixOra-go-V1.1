@@ -176,8 +176,8 @@ function v21DrawTrend(cv, pts, target, unitTxt) {
   const tr = v21Trend(pts);
   ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 2; ctx.beginPath(); let st = false;
   tr.ma.forEach((m, i) => { if (m == null) return; st ? ctx.lineTo(X(i), Y(m)) : ctx.moveTo(X(i), Y(m)); st = true; }); ctx.stroke();
-  ctx.strokeStyle = '#4f46e5'; ctx.lineWidth = 2; ctx.beginPath(); pts.forEach((p, i) => { i ? ctx.lineTo(X(i), Y(p.v)) : ctx.moveTo(X(i), Y(p.v)); }); ctx.stroke();
-  pts.forEach((p, i) => { ctx.fillStyle = p.fail ? '#dc2626' : '#4f46e5'; ctx.beginPath(); ctx.arc(X(i), Y(p.v), 4.5, 0, 7); ctx.fill(); });
+  ctx.strokeStyle = '#e8691e'; ctx.lineWidth = 2; ctx.beginPath(); pts.forEach((p, i) => { i ? ctx.lineTo(X(i), Y(p.v)) : ctx.moveTo(X(i), Y(p.v)); }); ctx.stroke();
+  pts.forEach((p, i) => { ctx.fillStyle = p.fail ? '#dc2626' : '#e8691e'; ctx.beginPath(); ctx.arc(X(i), Y(p.v), 4.5, 0, 7); ctx.fill(); });
 }
 async function renderTrend(main) {
   const rows = await v21Rows();
