@@ -392,24 +392,33 @@ async function v21LabelsPdf(labs, shareIt) {
     [['ar-Regular', 'MxAr', 'normal'], ['ar-Bold', 'MxAr', 'bold'], ['la-Regular', 'MxLa', 'normal'], ['la-Bold', 'MxLa', 'bold']].forEach(([n, fam, st]) => { pdf.addFileToVFS(n + '.ttf', F[n]); pdf.addFont(n + '.ttf', fam, st, 'Identity-H'); });
     const isAr = ch => { const c = ch.codePointAt(0); return (c >= 1536 && c <= 1791) || (c >= 64336 && c <= 65023) || (c >= 65136 && c <= 65279) || c === 8204 || c === 8205; };
     const segs = s => { const out = []; let cur = null; for (const ch of s) { const c = ch.codePointAt(0), a = isAr(ch) || ((c === 32 || c === 160) && cur && cur.ar); if (cur && cur.ar === a) cur.t += ch; else { cur = { ar: a, t: ch }; out.push(cur); } } return out; };
-    const txt = (str, x, y, size, bold, right) => {
-      const vis = window.MxPdf.visual(String(str), 'auto'); pdf.setFontSize(size);
-      let w = 0; segs(vis).forEach(g => { pdf.setFont(g.ar ? 'MxAr' : 'MxLa', bold ? 'bold' : 'normal'); w += pdf.getTextWidth(g.t); });
-      let px = right ? x - w : x; pdf.setTextColor(0, 0, 0);
+    const meas = (vis, size, bold) => { pdf.setFontSize(size); let w = 0; segs(vis).forEach(g => { pdf.setFont(g.ar ? 'MxAr' : 'MxLa', bold ? 'bold' : 'normal'); w += pdf.getTextWidth(g.t); }); return w; };
+    const txt = (str, x, y, size, bold, right, color, maxW, dv) => {
+      let vis = window.MxPdf.visual(String(str), dv || 'auto'), w = meas(vis, size, bold);
+      while (maxW && w > maxW && size > 6) { size -= 0.5; w = meas(vis, size, bold); }
+      if (maxW && w > maxW) { let raw = String(str); while (raw.length > 2 && w > maxW) { raw = raw.slice(0, -1); vis = window.MxPdf.visual(raw + '...', 'auto'); w = meas(vis, size, bold); } }
+      let px = right ? x - w : x; pdf.setTextColor.apply(pdf, color || [0, 0, 0]);
       segs(vis).forEach(g => { pdf.setFont(g.ar ? 'MxAr' : 'MxLa', bold ? 'bold' : 'normal'); pdf.text(g.t, px, y, { isInputVisual: true, isOutputVisual: true, isInputRtl: false, isOutputRtl: false }); px += pdf.getTextWidth(g.t); });
     };
-    const CW = 63, CH = 34, COLS = 3, ROWS = 8, X0 = (210 - CW * COLS) / 2, Y0 = 12, QS = 26;
+    const CW = 85, CH = 53, COLS = 2, ROWS = 5, X0 = (210 - CW * COLS) / 2, Y0 = (297 - CH * ROWS) / 2, QS = 34, PAD = 3;
     labs.forEach((l, i) => {
       if (i && i % (COLS * ROWS) === 0) pdf.addPage();
       const k = i % (COLS * ROWS), cx = X0 + (k % COLS) * CW, cy = Y0 + Math.floor(k / COLS) * CH;
-      pdf.setDrawColor(150, 150, 150); pdf.setLineWidth(0.2); pdf.rect(cx + 1, cy + 1, CW - 2, CH - 2);
+      pdf.setDrawColor(150, 150, 150); pdf.setLineWidth(0.2); pdf.rect(cx, cy, CW, CH);
       const q = qrcode(0, 'M'); q.addData(l.payload); q.make();
       const n = q.getModuleCount(), m = QS / (n + 2);
-      const qx = rtl ? cx + CW - 3 - QS : cx + 3, qy = cy + (CH - QS) / 2;
+      const qx = rtl ? cx + CW - PAD - QS : cx + PAD, qy = cy + (CH - QS) / 2;
       pdf.setFillColor(0, 0, 0);
       for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) pdf.rect(qx + (c + 1) * m, qy + (r + 1) * m, m + 0.02, m + 0.02, 'F');
-      const tx = rtl ? qx - 2 : qx + QS + 2;
-      txt(l.code, tx, cy + 12, 9, true, rtl); txt(l.date, tx, cy + 18, 8, false, rtl); txt(t('lbDue') + ' ' + l.due, tx, cy + 24, 8, false, rtl);
+      const x0 = rtl ? qx - 3 : qx + QS + 3, tw = CW - PAD * 2 - QS - 3, xe = rtl ? x0 - tw : x0 + tw;
+      txt(l.code, x0, cy + 7, 10, true, rtl, null, tw, 'ltr');
+      const fields = [[t('lbClient'), l.info.client], [t('lbPour'), l.date], [t('lbDue'), l.due], [t('lbTech'), l.info.tech], [t('lbCons'), l.info.cons]];
+      fields.forEach((f, j) => {
+        const y = cy + 12.5 + j * 7.6;
+        txt(f[0], x0, y, 5.5, false, rtl, [90, 90, 90], tw);
+        if (f[1]) txt(f[1], x0, y + 3.4, 8.5, true, rtl, null, tw);
+        pdf.setDrawColor(200, 200, 200); pdf.setLineWidth(0.1); pdf.line(Math.min(x0, xe), y + 4.3, Math.max(x0, xe), y + 4.3);
+      });
     });
     const name = 'MixOra-labels.pdf';
     const blob = pdf.output('blob');
