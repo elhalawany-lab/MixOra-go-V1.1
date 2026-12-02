@@ -1744,6 +1744,8 @@ async function renderMore(main) {
     + '<label>' + t('agesLbl') + '</label><input id="stAges" value="' + esc(S.defAges || '7,28') + '"><div class="note">' + t('agesNote') + '</div>'
     + '<div class="row-actions"><button class="btn" id="stSave">' + t('save') + '</button></div>'
     + '<div class="note" style="margin-top:12px">' + t('aboutVer') + '</div></div>';
+  let swCache = '-'; try { swCache = (await caches.keys()).filter(x => /^mixora-go-/.test(x)).join(', ') || '-'; } catch (e) {}
+  html += '<div class="card"><div class="note" id="appVer" style="text-align:center">MixOra Go ' + bdiLtr(APP_VERSION) + ' · cache ' + bdiLtr(swCache) + '</div></div>';
   main.innerHTML = html;
   drawKpiChart($('#kpiChart'), k.perMix);
   $('#syExport').onclick = syncExport;
@@ -2244,6 +2246,30 @@ function showConflicts(conflicts, stats) {
   };
 }
 
+// ---------- app version + update flow ----------
+const APP_VERSION = 'v2.3.2';
+function showUpdateBanner() {
+  if (document.getElementById('updBar')) return;
+  const ar = S.lang !== 'en', d = document.createElement('div');
+  d.id = 'updBar';
+  d.style.cssText = 'position:fixed;left:10px;right:10px;bottom:84px;z-index:60;background:#2b2e33;color:#fff;border-radius:14px;padding:10px 12px;display:flex;gap:10px;align-items:center;justify-content:space-between;box-shadow:0 6px 24px rgba(0,0,0,.3);font-size:14px';
+  d.innerHTML = '<span>' + (ar ? 'فيه تحديث جديد جاهز' : 'A new version is ready') + '</span><button class="btn small" id="updGo" style="min-height:36px">' + (ar ? 'تحديث' : 'Update') + '</button>';
+  document.body.appendChild(d);
+  document.getElementById('updGo').onclick = () => location.reload();
+}
+async function setupUpdates() {
+  if (!('serviceWorker' in navigator)) return;
+  const hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadController) showUpdateBanner(); });
+  try {
+    const reg = await navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' });
+    const chk = () => { try { reg.update().catch(() => {}); } catch (e) {} };
+    chk();
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') chk(); });
+    window.addEventListener('focus', chk);
+  } catch (e) {}
+}
+
 // ---------- boot ----------
 async function boot() {
   await dbOpen();
@@ -2251,7 +2277,7 @@ async function boot() {
   applyShell();
   $('#themeBtn').onclick = () => { S.theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; saveSettings(); applyShell(); };
   $('#langBtn').onclick = () => { S.lang = S.lang === 'ar' ? 'en' : 'ar'; saveSettings(); applyShell(); render(); };
-  if ('serviceWorker' in navigator) { try { await navigator.serviceWorker.register('sw.js'); } catch (e) {} }
+  setupUpdates();
   await render();
   notifyIfDue();
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') notifyIfDue(); });
