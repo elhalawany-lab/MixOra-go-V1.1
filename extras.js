@@ -357,11 +357,14 @@ async function renderLabels(main) {
   const st = XS.lb || (XS.lb = { set: sets[0] ? sets[0].id : '', open: true });
   if (!sets.find(s => s.id === st.set) && sets[0]) st.set = sets[0].id;
   const set = sets.find(s => s.id === st.set);
-  const labs = set ? labelsFor(set, specs, st.open) : [];
+  let labs = set ? labelsFor(set, specs, st.open) : [];
+  let fellBack = false;
+  if (set && !labs.length && st.open) { labs = labelsFor(set, specs, false); fellBack = !!labs.length; }
   let html = xback() + '<div class="card noprint"><h2>' + t('lbTitle') + '</h2><div class="note">' + t('lbNote') + '</div>'
     + '<label>' + t('lbSet') + '</label><select id="lbSet">' + sets.map(s => '<option value="' + s.id + '"' + (s.id === st.set ? ' selected' : '') + '>' + esc(s.label) + ' · ' + esc(s.date) + '</option>').join('') + '</select>'
     + '<label style="display:block;margin-top:10px"><input type="checkbox" id="lbOpen"' + (st.open ? ' checked' : '') + '>' + t('lbOpen') + '</label>'
     + '<div class="row-actions"><button class="btn" id="lbPrint">' + t('lbPrint') + '</button></div></div>';
+  if (fellBack) html += '<div class="msg info noprint">' + (S.lang === 'en' ? 'All cubes of this set are already crushed, so all cubes are shown.' : 'كل مكعبات العينة دي اتكسرت، فبنعرض كل المكعبات.') + '</div>';
   html += '<div class="labels-sheet">';
   if (!labs.length) html += '<div class="empty noprint">' + t('lbNone') + '</div>';
   labs.forEach(l => {
@@ -370,8 +373,8 @@ async function renderLabels(main) {
     html += '<div class="label"><div class="lb-qr">' + svg + '</div><div class="lb-txt"><b dir="ltr">' + esc(l.code) + '</b><br>' + esc(l.date) + '<br>' + t('lbDue') + ' ' + esc(l.due) + '</div></div>';
   });
   main.innerHTML = html + '</div>'; xbackBind('tools');
-  $('#lbSet').onchange = e => { st.set = e.target.value; renderLabels(main); };
-  $('#lbOpen').onchange = e => { st.open = e.target.checked; renderLabels(main); };
+  $('#lbSet').onchange = e => { st.set = e.target.value; EXTRA_VIEWS.labels(main); };
+  $('#lbOpen').onchange = e => { st.open = e.target.checked; EXTRA_VIEWS.labels(main); };
   $('#lbPrint').onclick = () => window.print();
 }
 
