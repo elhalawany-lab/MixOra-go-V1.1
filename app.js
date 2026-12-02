@@ -1346,7 +1346,7 @@ function mixForm(existing) {
     + '<label>' + t('mix') + ' <span class="req">*</span></label><input id="mfName" value="' + esc(e.name || '') + '" placeholder="C35-A">'
     + '<div class="grid2"><div><label>' + t('target') + ' (MPa) <span class="req">*</span></label><input id="mfGrade" type="text" inputmode="decimal" value="' + esc(e.grade || '') + '"></div>'
     + '<div><label>' + t('cementType') + '</label><input id="mfCemType" value="' + esc(e.cement_type || '') + '" placeholder="OPC / SRC"></div></div>'
-    + '<div><label>w/c</label><input id="mfWc" type="text" inputmode="decimal" value="' + esc(e.wc || '') + '"></div></div>'
+    + '<div><label>w/c</label><input id="mfWc" type="text" inputmode="decimal" value="' + esc(e.wc || '') + '"></div>'
     + '<div class="grid2"><div><label>' + t('cement') + '</label><input id="mfCem" type="text" inputmode="decimal" value="' + esc(e.cement_kg || '') + '"></div>'
     + '<div><label>' + t('water') + '</label><input id="mfWat" type="text" inputmode="decimal" value="' + esc(e.water_l || '') + '"></div></div>'
     + '<div class="grid2"><div><label>' + t('sand') + '</label><input id="mfSand" type="text" inputmode="decimal" value="' + esc(e.sand_kg || '') + '"></div>'
@@ -2247,7 +2247,7 @@ function showConflicts(conflicts, stats) {
 }
 
 // ---------- app version + update flow ----------
-const APP_VERSION = 'v2.3.2';
+const APP_VERSION = 'v2.3.3';
 function showUpdateBanner() {
   if (document.getElementById('updBar')) return;
   const ar = S.lang !== 'en', d = document.createElement('div');
