@@ -7,5 +7,6 @@
 +'.report-doc th{background:#eceae6;color:#2b2e33}.report-doc .rep-res thead th{background:#2b2e33;border-color:#2b2e33;color:#fff}'
 +'.rep-head{border-bottom-color:#2b2e33}.rep-title,.rep-h,.rep-sig{color:#2b2e33}.rep-h{border-inline-start-color:#e8691e}'
 +'.kpi .big{background:linear-gradient(135deg,#e8691e,#f59e0b);-webkit-background-clip:text;background-clip:text}'
-+'#bottomnav button.on{color:#e8691e}';
++'#bottomnav button.on{color:#e8691e}'
++'.cl-pill{white-space:normal!important;font-size:11px!important;line-height:1.4;display:inline-block;max-width:120px}.cl-t th,.cl-t td{padding-inline:4px!important}';
 document.head.appendChild(s);})();
