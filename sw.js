@@ -1,5 +1,5 @@
-const CACHE = 'mixora-go-v22';
-const ASSETS = ['./', 'index.html', 'styles.css', 'app.js', 'extras.js', 'vendor/qrcode.min.js', 'vendor/xlsx.mini.min.js', 'vendor/jspdf.umd.min.js', 'vendor/mxfonts.js', 'vendor/mxpdf.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
+const CACHE = 'mixora-go-v23';
+const ASSETS = ['./', 'index.html', 'styles.css', 'app.js', 'extras.js', 'v21.js', 'vendor/qrcode.min.js', 'vendor/xlsx.mini.min.js', 'vendor/jspdf.umd.min.js', 'vendor/mxfonts.js', 'vendor/mxpdf.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
 });
