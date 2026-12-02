@@ -110,16 +110,17 @@ textarea{font:inherit}
 .grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
 ul.wz{margin:6px 0 12px;padding-inline-start:20px;line-height:1.9;font-size:14px}
 .rl-opt{display:inline-flex;align-items:center;margin:4px 10px 4px 0;font-size:13px;font-weight:600}
-.labels-sheet{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px}
-.label{display:flex;gap:8px;align-items:center;border:1px dashed var(--line);border-radius:8px;padding:6px;background:#fff;color:#000;font-size:11px;line-height:1.4;break-inside:avoid}
-.lb-qr{width:64px;height:64px;flex:none}.lb-qr svg{width:100%;height:100%}
+.labels-sheet{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:8px}
+.label{display:flex;gap:8px;align-items:center;border:1px dashed var(--line);border-radius:8px;padding:8px;background:#fff;color:#000;font-size:11px;line-height:1.35;break-inside:avoid}
+.lb-txt{flex:1;min-width:0}.lb-code{display:block;font-size:12px;margin-bottom:2px}.lb-r{display:block;border-bottom:1px solid #ddd;margin-top:2px}.lb-k{display:block;color:#555;font-size:.72em;line-height:1.2}.lb-v{font-weight:700;overflow-wrap:anywhere}
+.lb-qr{width:84px;height:84px;flex:none}.lb-qr svg{width:100%;height:100%}
 .list-item{content-visibility:auto;contain-intrinsic-size:auto 72px}
 @media print{
   html,body{background:#fff !important;min-height:0 !important;height:auto !important}
   body{padding:0 !important}
-  .labels-sheet{display:grid !important;grid-template-columns:repeat(3,60mm);gap:2mm;width:auto;visibility:visible;opacity:1}
-  .label{border:1px solid #999;height:32mm;padding:2mm;font-size:9pt;background:#fff !important;color:#000 !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-  .lb-qr{width:26mm;height:26mm}
+  .labels-sheet{display:grid !important;grid-template-columns:repeat(2,85mm);gap:0;width:170mm;visibility:visible;opacity:1}
+  .label{border:1px solid #999;width:85mm;height:53mm;box-sizing:border-box;padding:3mm;gap:3mm;font-size:8pt;overflow:hidden;background:#fff !important;color:#000 !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .lb-qr{width:34mm;height:34mm}.lb-code{font-size:10pt}.lb-v{font-size:8pt;display:block;min-height:1.3em}.lb-r{margin-top:1mm}
   #topbar,#bottomnav,.noprint,.toast{display:none !important}
   body{background:#fff;padding:0}
   #main{padding:0;max-width:none}
