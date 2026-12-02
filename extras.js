@@ -221,7 +221,7 @@ function xnum(id, v) { return '<input id="' + id + '" type="text" inputmode="dec
 function xval(id) { const r = parseNumStrict($('#' + id).value); return r.ok ? r.value : null; }
 
 async function renderTools(main) {
-  const items = [['savings', 'toolSav'], ['period', 'toolPeriod'], ['control', 'toolControl'], ['cost', 'toolCost'], ['labels', 'toolLabels'], ['wizard', 'toolWizard'], ['dose', 'toolDose']];
+  const items = [['savings', 'toolSav'], ['period', 'toolPeriod'], ['control', 'toolControl'], ['cost', 'toolCost'], ['labels', 'toolLabels'], ['wizard', 'toolWizard'], ['dose', 'toolDose'], ['trend', 'toolTrend'], ['monthly', 'toolMonthly']];
   let html = '<div class="card"><h2>' + t('tools') + '</h2>';
   items.forEach(i => { html += '<div class="list-item tap" data-x="' + i[0] + '"><div class="li-main"><div class="li-title">' + t(i[1]) + '</div></div><span>›</span></div>'; });
   main.innerHTML = html + '</div>';
