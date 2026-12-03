@@ -1,0 +1,113 @@
+/* MixOra CMD v2.9: multi-company. Companies live in settings (S.companies, S.activeCompany). Every record carries company_id
+   (old records without it belong to the first company 'c0', nothing was rewritten). dbAll() only returns the active company. */
+(function () {
+  const L3 = (a, e) => S.lang === 'en' ? e : a;
+  const V27_AR = {
+    coTitle: 'الشركات', coNote: 'كل شركة ليها محطاتها وخلطاتها وعيناتها وتقاريرها لوحدها. اللي بتشوفه دلوقتي هو الشركة الحالية بس.',
+    coActive: 'الحالية', coSwitch: 'تبديل', coRename: 'تعديل الاسم', coDelete: 'حذف', coAdd: '+ إضافة شركة', coName: 'اسم الشركة',
+    coAddT: 'شركة جديدة', coRenameT: 'تعديل اسم الشركة', coSwitched: 'اتبدلت الشركة', coNeedName: 'اكتب اسم الشركة', coDup: 'فيه شركة بنفس الاسم',
+    coLast: 'مينفعش تمسح آخر شركة', coSets: 'مجموعة', coPlants: 'محطة', coChoose: 'اختار الشركة'
+  };
+  const V27_EN = {
+    coTitle: 'Companies', coNote: 'Each company has its own plants, mixes, sets and reports. You only see the current company.',
+    coActive: 'Current', coSwitch: 'Switch', coRename: 'Rename', coDelete: 'Delete', coAdd: '+ Add company', coName: 'Company name',
+    coAddT: 'New company', coRenameT: 'Rename company', coSwitched: 'Company switched', coNeedName: 'Enter a company name', coDup: 'A company with this name exists',
+    coLast: 'You cannot delete the last company', coSets: 'sets', coPlants: 'plants', coChoose: 'Choose company'
+  };
+  Object.assign(STR.ar, V27_AR); Object.assign(STR.en, V27_EN);
+
+  function switchCompany(id) {
+    const n = companyById(id); if (!n || id === S.activeCompany) { closeModal(); return; }
+    const cur = activeCompany(); cur.defaultPlantId = S.defaultPlantId || null; cur.mixerM3 = S.mixerM3;
+    S.activeCompany = id; S.defaultPlantId = n.defaultPlantId || null; S.mixerM3 = n.mixerM3 != null ? n.mixerM3 : SET_DEFAULTS.mixerM3;
+    saveSettings(); closeModal(); applyShell(); go('home'); toast(t('coSwitched') + ': ' + n.name);
+  }
+  async function countsFor(id) {
+    const sets = (await dbAllRaw('sets')).filter(r => cidOf(r) === id).length, plants = (await dbAllRaw('plants')).filter(r => cidOf(r) === id).length;
+    let all = 0; for (const n of ALL_TABLES) all += (await dbAllRaw(n)).filter(r => cidOf(r) === id).length;
+    return { sets, plants, all };
+  }
+  function nameModal(title, init, onSave) {
+    const box = openModal('<h3>' + esc(title) + '</h3><label>' + t('coName') + ' <span class="req">*</span></label><input id="coIn" value="' + esc(init || '') + '">'
+      + '<div class="row-actions"><button class="btn" id="coOk">' + t('save') + '</button><button class="btn sec" id="coNo">' + t('cancel') + '</button></div>');
+    $('#coNo', box).onclick = closeModal;
+    $('#coOk', box).onclick = () => { const v = $('#coIn', box).value.trim(); if (!v) { toast(t('coNeedName')); return; } onSave(v); };
+  }
+  function nameTaken(v, exceptId) { return S.companies.some(c => c.id !== exceptId && c.name.trim().toLowerCase() === v.toLowerCase()); }
+  function addCompany() {
+    nameModal(t('coAddT'), '', v => {
+      if (nameTaken(v)) { toast(t('coDup')); return; }
+      const c = { id: 'c' + uid(), name: v }; S.companies.push(c); saveSettings(); switchCompany(c.id);
+    });
+  }
+  function renameCompany(id) {
+    const c = companyById(id); if (!c) return;
+    nameModal(t('coRenameT'), c.name, v => {
+      if (nameTaken(v, id)) { toast(t('coDup')); return; }
+      c.name = v; if (id === LEGACY_CID) S.company = v; saveSettings(); closeModal(); applyShell(); render();
+    });
+  }
+  async function deleteCompany(id) {
+    const c = companyById(id); if (!c) return;
+    if (S.companies.length <= 1) { toast(t('coLast')); return; }
+    const k = await countsFor(id);
+    const box = openModal('<h3>' + esc(t('coDelete') + ': ' + c.name) + '</h3><div class="msg warn">' + esc(L3(
+      'هيتمسح كل اللي تبع الشركة دي (' + k.all + ' سجل: ' + k.sets + ' مجموعة، ' + k.plants + ' محطة، وباقي السجلات). هنزّل نسخة احتياطية كاملة الأول عشان تقدر ترجّعها. مفيش حاجة من الشركات التانية بتتأثر.',
+      'Everything that belongs to this company will be deleted (' + k.all + ' records). A full backup downloads first so you can restore. Other companies are not affected.')) + '</div>'
+      + '<div class="row-actions"><button class="btn danger" id="coDelYes">' + t('coDelete') + '</button><button class="btn sec" id="coDelNo">' + t('cancel') + '</button></div>');
+    $('#coDelNo', box).onclick = closeModal;
+    $('#coDelYes', box).onclick = async () => {
+      downloadJson(await fullBackupPayload('before deleting company ' + c.name), 'mixora-full-backup-before-delete-' + todayStr() + '.json');
+      for (const n of ALL_TABLES) for (const r of await dbAllRaw(n)) if (cidOf(r) === id) await dbDel(n, r.id);
+      const wasActive = S.activeCompany === id;
+      S.companies = S.companies.filter(x => x.id !== id);
+      if (wasActive) { S.activeCompany = S.companies[0].id; const n = activeCompany(); S.defaultPlantId = n.defaultPlantId || null; if (n.mixerM3 != null) S.mixerM3 = n.mixerM3; }
+      saveSettings(); closeModal(); applyShell(); render(); toast(t('deleted'));
+    };
+  }
+  function switcher() {
+    const box = openModal('<h3>' + t('coChoose') + '</h3>' + S.companies.map(c => '<div class="row-actions" style="margin:6px 0"><button class="btn ' + (c.id === S.activeCompany ? '' : 'sec') + ' block" data-co="' + esc(c.id) + '">' + esc(c.name) + (c.id === S.activeCompany ? ' ✓' : '') + '</button></div>').join('')
+      + '<div class="row-actions"><button class="btn sec" id="coX">' + t('cancel') + '</button></div>');
+    $$('[data-co]', box).forEach(b => b.onclick = () => switchCompany(b.dataset.co));
+    $('#coX', box).onclick = closeModal;
+  }
+
+  // header: show the company next to the subtitle once there is more than one; tapping it opens the switcher
+  function paintHeader() {
+    const sub = document.getElementById('brandSub'), nm = document.getElementById('brandName'); if (!sub || !nm) return;
+    const multi = S.companies && S.companies.length > 1;
+    sub.textContent = (S.brandSub || '') + (multi ? (S.brandSub ? ' · ' : '') + activeCompany().name : '');
+    const host = nm.parentNode; if (!host) return;
+    host.style.cursor = multi ? 'pointer' : ''; host.onclick = multi ? switcher : null;
+  }
+  const oShell = applyShell;
+  applyShell = function () { oShell.apply(this, arguments); try { paintHeader(); } catch (e) {} };
+  try { paintHeader(); } catch (e) {}
+
+  // More page card
+  const oMore = renderMore;
+  renderMore = async function (main) {
+    await oMore(main);
+    try {
+      if (document.getElementById('v27Card')) return;
+      const card = document.createElement('div'); card.className = 'card'; card.id = 'v27Card';
+      let h = '<h2>' + t('coTitle') + '</h2><div class="note">' + esc(t('coNote')) + '</div>';
+      for (const c of S.companies) {
+        const k = await countsFor(c.id), on = c.id === S.activeCompany;
+        h += '<div class="list-item"><div class="li-main"><div class="li-title">' + bdiAr(c.name) + (on ? ' <span class="badge ok">' + t('coActive') + '</span>' : '') + '</div>'
+          + '<div class="li-sub">' + bdiLtr(k.sets + ' ' + t('coSets') + ' · ' + k.plants + ' ' + t('coPlants')) + '</div></div>'
+          + '<div class="row-actions">' + (on ? '' : '<button class="btn small" data-co-sw="' + esc(c.id) + '">' + t('coSwitch') + '</button>')
+          + '<button class="btn sec small" data-co-rn="' + esc(c.id) + '">' + t('coRename') + '</button>'
+          + (S.companies.length > 1 ? '<button class="btn danger small" data-co-del="' + esc(c.id) + '">' + t('coDelete') + '</button>' : '') + '</div></div>';
+      }
+      h += '<div class="row-actions"><button class="btn" id="coAdd">' + t('coAdd') + '</button></div>';
+      card.innerHTML = h;
+      main.insertBefore(card, main.children[1] || null);
+      $('#coAdd', card).onclick = addCompany;
+      $$('[data-co-sw]', card).forEach(b => b.onclick = () => switchCompany(b.dataset.coSw));
+      $$('[data-co-rn]', card).forEach(b => b.onclick = () => renameCompany(b.dataset.coRn));
+      $$('[data-co-del]', card).forEach(b => b.onclick = () => deleteCompany(b.dataset.coDel));
+    } catch (e) {}
+  };
+  window.MX_COMPANIES = { switchCompany, addCompany, renameCompany, deleteCompany };
+})();
