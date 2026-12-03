@@ -159,21 +159,22 @@
     return { v: mean(lo) + (mean(hi) - mean(lo)) * (c - lo) / (hi - lo), at: [lo, hi] };
   }
   function designBasis(mixes) {
-    const recs = [], pairs = [], deltas = [], sgs = [];
+    const all = [], pairs = [], deltas = [];
     mixes.forEach(m => {
-      const c = num(m.cement_kg), w = num(m.water_l), sa = num(m.sand_kg), g1 = num(m.gravel1_kg), g2 = num(m.gravel2_kg) || 0;
+      const c = num(m.cement_kg), w = num(m.water_l), sa = num(m.sand_kg), g2 = num(m.gravel2_kg) || 0;
+      let g1 = num(m.gravel1_kg); if (g1 == null && !g2) g1 = num(m.gravel_kg); // older mixes keep one gravel total
       let ad = num(m.admixture_ml); if (ad != null && ad > 100) ad = ad / 1000;
       if (!(c > 0 && w > 0 && sa > 0 && g1 > 0)) return;
       const agg = sa + g1 + g2;
-      if (!/Bolomey\s+\d/.test(m.notes || '')) return; // only your reviewed sheet mixes are the basis
-      recs.push({ name: m.name, c, w, sandSh: sa / agg, g1Sh: g1 / (g1 + g2), spPct: ad != null ? ad / c * 100 : null });
       const nt = m.notes || '', b = /Bolomey\s+(\d+(?:\.\d+)?)/.exec(nt);
+      const vol = 1000 - c / 3.15 - w - (ad || 0);
+      all.push({ name: m.name, c, w, sandSh: sa / agg, g1Sh: g1 / (g1 + g2), sg: vol > 0 ? agg / vol : null, sheet: !!b });
       if (b) pairs.push({ x: c / w, y: parseFloat(b[1]), c });
       const f = /fcr\s*=\s*(\d+(?:\.\d+)?)/.exec(nt), t0 = /المقاومة المستهدفة\s+(\d+(?:\.\d+)?)/.exec(nt);
       if (f && t0) deltas.push(parseFloat(f[1]) - parseFloat(t0[1]));
-      const vol = 1000 - c / 3.15 - w - (ad || 0); if (vol > 0) sgs.push(agg / vol);
     });
-    return { recs, pairs, delta: med(deltas), sg: med(sgs), wMin: recs.length ? Math.min.apply(null, recs.map(r => r.w)) : null, wMax: recs.length ? Math.max.apply(null, recs.map(r => r.w)) : null };
+    const sheetRecs = all.filter(r => r.sheet), recs = sheetRecs.length >= 2 ? sheetRecs : all, sgs = recs.map(r => r.sg).filter(v => v != null);
+    return { recs, nAll: all.length, nMixes: mixes.length, nPairs: pairs.length, basis: sheetRecs.length >= 2 ? 'sheet' : 'all', pairs, delta: med(deltas), sg: med(sgs), wMin: recs.length ? Math.min.apply(null, recs.map(r => r.w)) : null, wMax: recs.length ? Math.max.apply(null, recs.map(r => r.w)) : null };
   }
   function fitModel(pairs, c) {
     if (pairs.length < 3) return null;
@@ -185,30 +186,32 @@
   }
   function designMix(mixes, c, T) {
     const B = designBasis(mixes);
-    if (B.recs.length < 2 || !B.sg) return { err: 'data' };
-    const mdl = fitModel(B.pairs, c); if (!mdl) return { err: 'model' };
+    if (B.recs.length < 1 || !B.sg) return { err: 'data', B_: B };
+    const mdl = fitModel(B.pairs, c);
     const delta = B.delta != null ? B.delta : 57.75;
     const sandR = levelMean(B.recs, 'sandSh', c), g1R = levelMean(B.recs, 'g1Sh', c);
-    if (!sandR || !g1R) return { err: 'data' };
+    if (!sandR || !g1R) return { err: 'data', B_: B };
     const wLo = Math.ceil(B.wMin / 5) * 5, wHi = B.wMax;
-    const wReq = c / ((T + delta - mdl.b) / mdl.a);
-    const wA = Math.round(Math.min(wHi, Math.max(wLo, wReq)));
+    const wLo2 = Math.min(wLo, wHi), wRec = levelMean(B.recs, 'w', c);
+    const wReq = mdl ? c / ((T + delta - mdl.b) / mdl.a) : wRec.v;
+    const wA = Math.round(Math.min(wHi, Math.max(wLo2, wReq)));
     const mk = (tag, w, dsp) => {
       const sp = null; // admixture is never suggested automatically
       const vol = 1000 - c / 3.15 - w, agg = vol * B.sg, sand = agg * sandR.v, g = agg - sand, g1 = g * g1R.v, g2 = g - g1;
-      const pred = mdl.a * (c / w) + mdl.b;
+      const pred = mdl ? mdl.a * (c / w) + mdl.b : null;
       const r1 = (v) => Math.round(v * 10) / 10;
       return { tag, c, w, wc: w / c, sp, sand: r1(sand), g1: r1(g1), g2: r1(g2), pred };
     };
-    return { A: mk('A', wA, 0), B: mk('B', Math.max(B.wMin, wA - 10), 0), C: mk('C', Math.min(B.wMax, wA + 10), 0), delta, mdl, B_: B, sandR, g1R, wReq, clamped: Math.round(wReq) !== wA };
+    return { A: mk('A', wA, 0), B: mk('B', Math.max(B.wMin, wA - 10), 0), C: mk('C', Math.min(B.wMax, wA + 10), 0), delta, mdl, B_: B, sandR, g1R, wReq, clamped: !!mdl && Math.round(wReq) !== wA };
   }
   function designHtml(d, c, T, open) {
     const hd = '<div class="card" id="sgDes"><div><div style="font-weight:700;color:var(--accent);font-size:15px">' + L('تجربة استرشادية لأسمنت ' + fx(c) + ' وهدف ' + fx(T) + ' (مش وصفة إنتاج)', 'Experimental guide for cement ' + fx(c) + ' and target ' + fx(T) + ' (not a production recipe)') + '</div>';
-    const warn = '<div class="msg warn" style="margin:8px 0"><b>' + L('استرشادية / تجريبية: تجربة بس، مش وصفة إنتاج.', 'Guide / experimental: for trial only, not a production recipe.') + '</b> ' + L('الأرقام أمثلة توضيحية من نسب خلطاتك. لازم باتش تجريبي ومكعبات (٣ على ٧ أيام و٣ على ٢٨ يوم) قبل أي اعتماد. التقدير من معادلة أرقام ورقه المتوقعة، مش من نتايج كسر فعلية، وماهوش نتيجة متحقق منها. الإضافة مش بتتقترح.', 'The numbers are illustrations from your mix proportions. A trial batch and cubes (3 at 7 days, 3 at 28 days) are required before any adoption. The estimate fits the predicted strengths in your workbook, not actual cube results, and is not a verified result. No admixture dose is suggested.') + '</div>';
-    if (d.err) return hd + warn + '<div class="note">' + (d.err === 'model' ? L('مفيش خلطات كفاية في بياناتك فيها مقاومة متوقعة (Bolomey) عشان أبني تقدير. سجّل أو استورد خلطات أكتر.', 'Not enough mixes with a recorded predicted strength to build an estimate.') : L('محتاج على الأقل خلطتين مسجلين بالمكونات كاملة (أسمنت، ماء، رمل، سن).', 'Need at least two mixes with a full recipe (cement, water, sand, gravel).')) + '</div></div></div>';
+    const warn = '<div class="msg warn" style="margin:8px 0"><b>' + L('استرشادية / تجريبية: تجربة بس، مش وصفة إنتاج.', 'Guide / experimental: for trial only, not a production recipe.') + '</b> ' + L('الأرقام أمثلة توضيحية من نسب خلطاتك. لازم باتش تجريبي ومكعبات (٣ على ٧ أيام و٣ على ٢٨ يوم) قبل أي اعتماد. أي تقدير للمقاومة بيظهر هنا بيكون من معادلة أرقام ورقه المتوقعة، مش من نتايج كسر فعلية، وماهوش نتيجة متحقق منها. الإضافة مش بتتقترح.', 'The numbers are illustrations from your mix proportions. A trial batch and cubes (3 at 7 days, 3 at 28 days) are required before any adoption. Any strength estimate shown fits the predicted strengths in your workbook, not actual cube results, and is not a verified result. No admixture dose is suggested.') + '</div>';
+    if (d.err) return hd + warn + '<div class="note">' + L('محتاج على الأقل خلطة واحدة مسجلة بالمكونات كاملة (أسمنت، ماء، رمل، سن). الموجود عندك: ' + (d.B_ ? d.B_.nAll : 0) + ' من ' + (d.B_ ? d.B_.nMixes : 0) + ' خلطة.', 'Need at least one mix with a full recipe (cement, water, sand, gravel). You have ' + (d.B_ ? d.B_.nAll : 0) + ' of ' + (d.B_ ? d.B_.nMixes : 0) + ' mixes.') + '</div></div></div>';
     const r5 = (v) => Math.round(v / 5) * 5, cols = [d.A, d.B, d.C], names = { A: L('مثال ١', 'Example 1'), B: L('مثال ٢ (ماء أقل)', 'Example 2 (less water)'), C: L('مثال ٣ (ماء أكتر)', 'Example 3 (more water)') };
     const A = d.A; let verdict;
-    if (A.pred >= T + d.delta) verdict = ['ok', L('تقدير النموذج فوق الهدف وفوق هامش ورقه (+' + fx(d.delta, 1) + '). ده مش نتيجة متحقق منها.', 'Model estimate is above target and above your sheet margin (+' + fx(d.delta, 1) + '). It is not a verified result.')];
+    if (A.pred == null) verdict = ['warn', L('مفيش في خلطاتك مقاومة متوقعة كفاية (ورقه) عشان أقدّر المقاومة، فمفيش تقدير هنا. الأرقام دي نسب ومياه من خلطاتك بس، والمقاومة تتعرف من كسر المكعبات.', 'Your mixes do not have enough predicted strengths to estimate strength, so no estimate is shown. These are proportions and water from your mixes only; strength is learned from cube results.')];
+    else if (A.pred >= T + d.delta) verdict = ['ok', L('تقدير النموذج فوق الهدف وفوق هامش ورقه (+' + fx(d.delta, 1) + '). ده مش نتيجة متحقق منها.', 'Model estimate is above target and above your sheet margin (+' + fx(d.delta, 1) + '). It is not a verified result.')];
     else if (A.pred >= T) verdict = ['warn', L('تقدير النموذج فوق الهدف لكن أقل من الهامش اللي ورقه بتطلبه (الهدف + ' + fx(d.delta, 1) + ' = ' + fx(T + d.delta) + '). مفيش ضمان: الباتش والمكعبات هي اللي تحكم.', 'Estimate is above target but below the margin your sheets use (target + ' + fx(d.delta, 1) + ' = ' + fx(T + d.delta) + '). No guarantee: the trial batch decides.')];
     else verdict = ['bad', L('تقدير النموذج أقل من الهدف بالأسمنت ده، وتقدير الماء محصور في مدى مياه خلطاتك. الأسمنت ده غالباً مش كفاية.', 'The model estimate is below the target with this cement, and water is kept inside your mixes\' range. This cement content is probably not enough.')];
     const row = (lab, f) => '<tr><td>' + lab + '</td>' + cols.map(x => '<td>' + f(x) + '</td>').join('') + '</tr>';
@@ -220,12 +223,12 @@
       + row(L('سن 1 (كجم)', 'Gravel 1 (kg)'), x => bdiLtr(fx(x.g1, 1)))
       + row(L('سن 2 (كجم)', 'Gravel 2 (kg)'), x => bdiLtr(fx(x.g2, 1)))
       + row(L('إضافة', 'Admixture'), x => '—')
-      + row(L('تقدير نموذج ٢٨ يوم (مش نتيجة)', 'Model est. 28d (not a result)'), x => bdiLtr('≈ ' + fx(r5(x.pred))))
+      + row(L('تقدير نموذج ٢٨ يوم (مش نتيجة)', 'Model est. 28d (not a result)'), x => x.pred == null ? '—' : bdiLtr('≈ ' + fx(r5(x.pred))))
       + row('', x => '<button class="btn sec small" data-sgsave="' + x.tag + '">' + L('احفظها (تجريبية)', 'Save as trial mix') + '</button>')
       + '</tbody></table></div>';
     const bm = d.B_.recs.filter(r => (d.sandR.at.indexOf(r.c) >= 0)).map(r => r.name).join('، ');
-    const why = '<div class="note" style="margin-top:6px">' + L('الأساس: خلطاتك المسجلة. الرمل ' + fx(d.sandR.v * 100, 1) + '% من الركام، سن1:سن2 = ' + fx(d.g1R.v * 100) + ':' + fx(100 - d.g1R.v * 100) + '، (من خلطاتك عند أسمنت ' + d.sandR.at.join('/') + (bm ? ': ' + bm : '') + '). الماء بيتحدد من علاقة ' + d.mdl.n + ' خلطات من ورقك (مقاومة متوقعة مقابل أسمنت/ماء) ومحصور في مدى مياه خلطاتك (' + fx(d.B_.wMin) + ' إلى ' + fx(d.B_.wMax) + ' لتر). ' + (d.clamped ? 'الماء المحسوب للهدف + الهامش كان ' + fx(d.wReq) + ' لتر، خارج المدى العملي، فاتثبّت على ' + fx(A.w) + '. ' : '') + 'كثافة الأسمنت 3.15 (افتراض)، الركام ' + fx(d.B_.sg, 3) + ' (مستنتجة من ورقك). ماء امتصاص الركام مش محسوب في ماء الخلط (زي ورقك). حجم الإضافة مش محسوب في توازن الحجم. السلمب مش متوقع هنا: يتقاس في الباتش.',
-      'Basis: your recorded mixes. Sand ' + fx(d.sandR.v * 100, 1) + '% of aggregate, gravel split ' + fx(d.g1R.v * 100) + ':' + fx(100 - d.g1R.v * 100) + '. Water comes from a fit of ' + d.mdl.n + ' of your sheet mixes (predicted strength vs cement/water), kept inside your mixes\' water range (' + fx(d.B_.wMin) + ' to ' + fx(d.B_.wMax) + ' L). Cement density 3.15 assumed, aggregate ' + fx(d.B_.sg, 3) + ' inferred from your sheets. Absorption water is not in the mixing water. Admixture volume is not in the volume balance. Slump is not predicted: measure it in the batch.') + '</div>';
+    const why = '<div class="note" style="margin-top:6px">' + L((d.B_.basis === 'sheet' ? 'الأساس: خلطاتك المسجلة اللي ليها مقاومة متوقعة من ورقك. ' : 'الأساس: كل خلطاتك المسجلة بمكونات كاملة (' + d.B_.recs.length + ' خلطة). ') + 'الرمل ' + fx(d.sandR.v * 100, 1) + '% من الركام، سن1:سن2 = ' + fx(d.g1R.v * 100) + ':' + fx(100 - d.g1R.v * 100) + '، (من خلطاتك عند أسمنت ' + d.sandR.at.join('/') + (bm ? ': ' + bm : '') + '). ' + (d.mdl ? 'الماء بيتحدد من علاقة ' + d.mdl.n + ' خلطات من ورقك (مقاومة متوقعة مقابل أسمنت/ماء)' : 'الماء مأخوذ من خلطاتك عند أقرب أسمنت') + ' ومحصور في مدى مياه خلطاتك (' + fx(d.B_.wMin) + ' إلى ' + fx(d.B_.wMax) + ' لتر). ' + (d.clamped ? 'الماء المحسوب للهدف + الهامش كان ' + fx(d.wReq) + ' لتر، خارج المدى العملي، فاتثبّت على ' + fx(A.w) + '. ' : '') + 'كثافة الأسمنت 3.15 (افتراض)، الركام ' + fx(d.B_.sg, 3) + ' (مستنتجة من ورقك). ماء امتصاص الركام مش محسوب في ماء الخلط (زي ورقك). حجم الإضافة مش محسوب في توازن الحجم. السلمب مش متوقع هنا: يتقاس في الباتش.',
+      'Basis: ' + (d.B_.basis === 'sheet' ? 'your mixes with a predicted strength from your sheets' : 'all your mixes with a full recipe (' + d.B_.recs.length + ')') + '. Sand ' + fx(d.sandR.v * 100, 1) + '% of aggregate, gravel split ' + fx(d.g1R.v * 100) + ':' + fx(100 - d.g1R.v * 100) + '. Water ' + (d.mdl ? 'comes from a fit of ' + d.mdl.n + ' of your sheet mixes (predicted strength vs cement/water)' : 'is taken from your mixes at the nearest cement') + ', kept inside your mixes\' water range (' + fx(d.B_.wMin) + ' to ' + fx(d.B_.wMax) + ' L). Cement density 3.15 assumed, aggregate ' + fx(d.B_.sg, 3) + ' inferred from your sheets. Absorption water is not in the mixing water. Admixture volume is not in the volume balance. Slump is not predicted: measure it in the batch.') + '</div>';
     return hd + warn + '<div class="msg ' + (verdict[0] === 'ok' ? 'info' : verdict[0]) + '" style="margin:8px 0">' + verdict[1] + '</div>' + tbl
       + '<div class="note">' + L('مستويات الماء دي أمثلة توضيحية جوه المدى اللي اتسجل في خلطاتك (' + fx(d.B_.wMin) + ' إلى ' + fx(d.B_.wMax) + ' لتر) بس. جرعة الإضافة بتتحدد في التجربة حسب مورّدك ومش بتتقترح هنا.', 'These water levels are illustrations inside the range recorded in your mixes (' + fx(d.B_.wMin) + ' to ' + fx(d.B_.wMax) + ' L) only. The admixture dose is set in the trial per your supplier and is not suggested here.') + '</div>' + why + '</div></div>';
   }
@@ -237,7 +240,7 @@
         const now = nowIso();
         const rec = { id: uid(), name: L('استرشادية ' + fx(c) + '-' + fx(T) + ' ' + x.tag + ' (تجريبية)', 'Guide ' + fx(c) + '-' + fx(T) + ' ' + x.tag + ' (trial)'), grade: Math.round(T * 0.0980665 * 100) / 100,
           cement_kg: x.c, water_l: x.w, wc: Math.round(x.wc * 10000) / 10000, sand_kg: x.sand, gravel1_kg: x.g1, gravel2_kg: x.g2, gravel_kg: Math.round((x.g1 + x.g2) * 10) / 10, admixture_ml: null, unconfirmed: true,
-          notes: 'خلطة استرشادية (تجريبية) غير معتمدة، مثال توضيحي مش وصفة إنتاج. الهدف ' + fx(T) + ' كجم/سم²، تقدير النموذج حوالي ' + fx(Math.round(x.pred / 5) * 5) + ' (من أرقام ورقه المتوقعة، مش نتيجة كسر ومش متحقق منه). ماء حر، وماء الامتصاص غير محسوب. الإضافة غير محددة، تتحدد في التجربة. لازم باتش تجريبي ومكعبات ٧ و٢٨ يوم قبل أي اعتماد.',
+          notes: 'خلطة استرشادية (تجريبية) غير معتمدة، مثال توضيحي مش وصفة إنتاج. الهدف ' + fx(T) + ' كجم/سم²، ' + (x.pred != null ? 'تقدير النموذج حوالي ' + fx(Math.round(x.pred / 5) * 5) + ' (من أرقام ورقه المتوقعة، مش نتيجة كسر ومش متحقق منه).' : 'بدون تقدير للمقاومة.') + ' ماء حر، وماء الامتصاص غير محسوب. الإضافة غير محددة، تتحدد في التجربة. لازم باتش تجريبي ومكعبات ٧ و٢٨ يوم قبل أي اعتماد.',
           created_at: now, updated_at: now };
         await dbPut('mixes', rec); toast(t('saved'));
       };
