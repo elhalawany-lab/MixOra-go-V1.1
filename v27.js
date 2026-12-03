@@ -109,5 +109,29 @@
       $$('[data-co-del]', card).forEach(b => b.onclick = () => deleteCompany(b.dataset.coDel));
     } catch (e) {}
   };
+
+  // v2.9.1: restore/import with a target company. Records carry their own company_id (none = first company).
+  Object.assign(STR.ar, { impTitle: 'استيراد إلى أنهي شركة؟', impNote: 'الملف ده فيه بيانات. اختار تتحط في الشركة الحالية، ولا تفضل زي ما هي مكتوبة في الملف (من غير شركة = الشركة الأولى).', impCur: 'الشركة الحالية', impFile: 'زي ما في الملف' });
+  Object.assign(STR.en, { impTitle: 'Import into which company?', impNote: 'This file contains data. Put it in the current company, or keep it as recorded in the file (no company = the first company).', impCur: 'Current company', impFile: 'As recorded in the file' });
+  const oImport = syncImport;
+  syncImport = async function (file) {
+    let data = null;
+    try { data = JSON.parse(await file.text()); } catch (e) { return oImport(file); }
+    const ok = data && data.tables && typeof data.tables === 'object' && !Array.isArray(data.tables) && (data.app === BACKUP_FILE_APP || data.app === SYNC_FILE_APP);
+    if (!ok || !S.companies || S.companies.length < 2) return oImport(file);
+    const box = openModal('<h3>' + t('impTitle') + '</h3><div class="note">' + esc(t('impNote')) + '</div>'
+      + '<div class="row-actions" style="margin:8px 0"><button class="btn block" id="impCur">' + t('impCur') + ': ' + esc(activeCompany().name) + '</button></div>'
+      + '<div class="row-actions" style="margin:8px 0"><button class="btn sec block" id="impFile">' + t('impFile') + '</button></div>'
+      + '<div class="row-actions"><button class="btn sec" id="impNo">' + t('cancel') + '</button></div>');
+    $('#impNo', box).onclick = closeModal;
+    $('#impFile', box).onclick = () => { closeModal(); oImport(file); };
+    $('#impCur', box).onclick = () => {
+      closeModal();
+      const cid = S.activeCompany;
+      for (const n in data.tables) if (Array.isArray(data.tables[n])) data.tables[n].forEach(r => { if (r && typeof r === 'object') r.company_id = cid; });
+      delete data.settings; // the file's settings never replace this company's settings when importing into it
+      oImport(new File([JSON.stringify(data)], file.name || 'import.json', { type: 'application/json' }));
+    };
+  };
   window.MX_COMPANIES = { switchCompany, addCompany, renameCompany, deleteCompany };
 })();
