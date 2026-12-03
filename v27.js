@@ -101,14 +101,66 @@
           + (S.companies.length > 1 ? '<button class="btn danger small" data-co-del="' + esc(c.id) + '">' + t('coDelete') + '</button>' : '') + '</div></div>';
       }
       h += '<div class="row-actions"><button class="btn" id="coAdd">' + t('coAdd') + '</button></div>';
+      h += '<details style="margin-top:10px"><summary class="note">' + t('mnTitle') + '</summary><div class="row-actions" style="margin:8px 0"><button class="btn sec small" id="mnDemoBtn">' + t('mnDemo') + '</button></div><div class="row-actions"><button class="btn sec small" id="mnSetBtn">' + t('mnSet') + '</button></div></details>';
       card.innerHTML = h;
       main.insertBefore(card, main.children[1] || null);
       $('#coAdd', card).onclick = addCompany;
+      $('#mnDemoBtn', card).onclick = demoCleanup; $('#mnSetBtn', card).onclick = settingsRestore;
       $$('[data-co-sw]', card).forEach(b => b.onclick = () => switchCompany(b.dataset.coSw));
       $$('[data-co-rn]', card).forEach(b => b.onclick = () => renameCompany(b.dataset.coRn));
       $$('[data-co-del]', card).forEach(b => b.onclick = () => deleteCompany(b.dataset.coDel));
     } catch (e) {}
   };
+
+
+  // v2.9.2 maintenance: (1) remove demo records (id starts with dm-) from the active company, (2) restore settings from a backup file
+  Object.assign(STR.ar, { mnTitle: 'صيانة', mnDemo: 'حذف بيانات التجربة (dm-) من الشركة الحالية', mnSet: 'استرجاع الإعدادات من ملف نسخة احتياطية', mnNone: 'مفيش بيانات تجربة في الشركة دي', mnDemoMsg: 'هيتمسح من الشركة الحالية بس سجلات التجربة (اللي الـid بتاعها بيبدأ بـ dm-). سجلاتك الحقيقية ما بتتلمسش. هتنزل نسخة احتياطية كاملة الأول.', mnDone: 'تم حذف بيانات التجربة', mnSetMsg: 'هترجّع الإعدادات (اسم الشركة الأولى، التوقيع، اللوجو، الثيم، الوحدات...) من الملف. البيانات (الخلطات والمجموعات...) ما بتتغيرش. هتنزل نسخة احتياطية الأول.', mnSetBad: 'الملف مش نسخة احتياطية فيها إعدادات', mnSetNeed: 'بدّل للشركة الأولى الأول', mnSetDone: 'اتسترجعت الإعدادات', mnRemove: 'حذف', mnRestore: 'استرجاع', mnPick: 'اختار الملف', mnRecords: 'سجل' });
+  Object.assign(STR.en, { mnTitle: 'Maintenance', mnDemo: 'Delete demo data (dm-) from the current company', mnSet: 'Restore settings from a backup file', mnNone: 'No demo data in this company', mnDemoMsg: 'Only demo records (id starts with dm-) are deleted from the current company. Your real records are untouched. A full backup downloads first.', mnDone: 'Demo data deleted', mnSetMsg: 'Restores settings (first company name, signature, logo, theme, units...) from the file. Data is not changed. A backup downloads first.', mnSetBad: 'Not a backup file with settings', mnSetNeed: 'Switch to the first company first', mnSetDone: 'Settings restored', mnRemove: 'Delete', mnRestore: 'Restore', mnPick: 'Choose file', mnRecords: 'records' });
+  async function demoCounts() {
+    const o = {}; let tot = 0, real = 0;
+    for (const n of ALL_TABLES) { const rows = await dbAll(n); o[n] = rows.filter(r => /^dm-/.test(r.id)); real += rows.length - o[n].length; tot += o[n].length; }
+    return { o, tot, real };
+  }
+  async function demoCleanup() {
+    const k = await demoCounts();
+    if (!k.tot) { toast(t('mnNone')); return; }
+    const lines = ALL_TABLES.filter(n => k.o[n].length).map(n => '<div>' + esc(n) + ': <b>' + k.o[n].length + '</b></div>').join('');
+    const box = openModal('<h3>' + t('mnDemo') + '</h3><div class="msg warn">' + esc(t('mnDemoMsg')) + '</div><div class="note"><b>' + esc(activeCompany().name) + '</b></div>' + lines
+      + '<div class="note">' + (S.lang === 'en' ? 'Total to delete' : 'الإجمالي للحذف') + ': <b>' + k.tot + '</b> · ' + (S.lang === 'en' ? 'your records kept' : 'سجلاتك اللي هتفضل') + ': <b>' + k.real + '</b></div>'
+      + '<div class="row-actions"><button class="btn danger" id="mnYes">' + t('mnRemove') + ' (' + k.tot + ')</button><button class="btn sec" id="mnNo">' + t('cancel') + '</button></div>');
+    $('#mnNo', box).onclick = closeModal;
+    $('#mnYes', box).onclick = async () => {
+      downloadJson(await fullBackupPayload('before deleting demo data'), 'mixora-full-backup-before-demo-cleanup-' + todayStr() + '.json');
+      await sleep27(600);
+      const k2 = await demoCounts();
+      for (const n of ALL_TABLES) for (const r of k2.o[n]) await dbDel(n, r.id);
+      const after = await demoCounts();
+      closeModal(); render(); toast(t('mnDone') + ' (' + k2.tot + ') · ' + k2.real + '=' + after.real);
+    };
+  }
+  const sleep27 = ms => new Promise(r => setTimeout(r, ms));
+  function settingsRestore() {
+    if (S.activeCompany !== LEGACY_CID) { toast(t('mnSetNeed')); return; }
+    const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.json,application/json';
+    inp.onchange = async () => {
+      let d = null; try { d = JSON.parse(await inp.files[0].text()); } catch (e) {}
+      if (!d || d.app !== BACKUP_FILE_APP || !d.settings || typeof d.settings !== 'object') { toast(t('mnSetBad')); return; }
+      const f = d.settings, names = [f.company ? (S.lang === 'en' ? 'Company: ' : 'اسم الشركة: ') + f.company : '', f.sig ? (S.lang === 'en' ? 'Signature' : 'التوقيع') : '', f.logo ? (S.lang === 'en' ? 'Logo' : 'اللوجو') : (f.logoOff ? '' : (S.lang === 'en' ? 'Default logo' : 'اللوجو الافتراضي'))].filter(Boolean).join(' · ');
+      const box = openModal('<h3>' + t('mnSet') + '</h3><div class="msg warn">' + esc(t('mnSetMsg')) + '</div><div class="note">' + esc(names) + '</div>'
+        + '<div class="row-actions"><button class="btn" id="msYes">' + t('mnRestore') + '</button><button class="btn sec" id="msNo">' + t('cancel') + '</button></div>');
+      $('#msNo', box).onclick = closeModal;
+      $('#msYes', box).onclick = async () => {
+        downloadJson(await fullBackupPayload('before restoring settings'), 'mixora-full-backup-before-settings-restore-' + todayStr() + '.json');
+        await sleep27(600);
+        const keep = { companies: S.companies.map(c => Object.assign({}, c)), activeCompany: S.activeCompany, lastBackupAt: S.lastBackupAt, lastSyncAt: S.lastSyncAt };
+        const nf = Object.assign({}, f); delete nf.companies; delete nf.activeCompany;
+        S = mergeSettings(Object.assign(nf, keep));
+        if (f.company) { companyById(LEGACY_CID).name = f.company; S.company = f.company; }
+        saveSettings(); closeModal(); applyShell(); render(); toast(t('mnSetDone'));
+      };
+    };
+    inp.click();
+  }
 
   // v2.9.1: restore/import with a target company. Records carry their own company_id (none = first company).
   Object.assign(STR.ar, { impTitle: 'استيراد إلى أنهي شركة؟', impNote: 'الملف ده فيه بيانات. اختار تتحط في الشركة الحالية، ولا تفضل زي ما هي مكتوبة في الملف (من غير شركة = الشركة الأولى).', impCur: 'الشركة الحالية', impFile: 'زي ما في الملف' });
