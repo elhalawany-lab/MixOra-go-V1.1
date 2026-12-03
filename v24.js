@@ -54,7 +54,7 @@
       if (s.mix_id && mixById[s.mix_id]) g = groups['m:' + s.mix_id];
       else {
         const m = CEM_RE.exec((s.label || '') + ' ' + (s.notes || ''));
-        if (m) { const c = parseInt(m[1], 10); g = mk('n:' + c, { mix: null, cement: c, src: 'notes' }); }
+        if (m) { const c = parseInt(m[1], 10); g = mk('n:' + s.id, { mix: null, cement: c, src: 'notes', single: true }); }
       }
       if (!g) { if (sp.some(x => x.age_days === 28)) noCement.push(s); return; }
       g.sets.push(s);
@@ -85,8 +85,8 @@
     return g;
   }
   const TIER = {
-    1: () => ({ c: 'ok', t: L('موصى بها: تحقق الهدف بثقة', 'Recommended: meets target reliably') }),
-    2: () => ({ c: 'warn', t: L('تحقق بالمتوسط: الثقة أو العينات محدودة', 'Meets on average: limited margin or few cubes') }),
+    1: (g) => ({ c: 'ok', t: g && g.setsN > 1 ? L('تحقق الهدف في ' + g.setsN + ' صبّات مسجلة (دليل أولي، مش إثبات ثبات)', 'Met the target in ' + g.setsN + ' recorded casts (early evidence, not proof of consistency)') : L('تحقق في اختبار واحد (صبّة واحدة، مش إثبات ثبات)', 'Met the target in one observed test (one cast, not proof of consistency)') }),
+    2: () => ({ c: 'warn', t: L('تحقق بالمتوسط: المكعبات أو الهامش محدودين', 'Meets on average: few cubes or small margin') }),
     4: () => ({ c: 'bad', t: L('لا تحقق الهدف', 'Below target') }),
     5: () => ({ c: 'mut', t: L('مفيش نتايج ٢٨ يوم', 'No 28-day results') })
   };
@@ -137,9 +137,9 @@
     const accept = g.mix ? (g.accept.pass + g.accept.fail ? L('قبول: ' + g.accept.pass + ' من ' + (g.accept.pass + g.accept.fail) + ' صبّات', 'Acceptance: ' + g.accept.pass + ' of ' + (g.accept.pass + g.accept.fail) + ' sets') : '') : '';
     return '<div class="sg-kpi"><div><span>' + L('متوسط ٢٨ يوم', '28d mean') + '</span><b>' + bdiLtr(fx(g.mean)) + '</b></div>'
       + '<div><span>' + L('الهامش عن الهدف', 'Margin') + '</span><b style="color:' + (g.margin >= 0 ? 'var(--ok)' : 'var(--bad)') + '">' + bdiLtr(sgn(g.margin)) + '</b></div>'
-      + '<div><span>' + L('المقاومة المميزة', 'Characteristic') + '</span><b>' + bdiLtr(fx(g.fk)) + '</b></div></div>'
+      + '<div><span>' + L('مميزة (مكعبات الصبّات)', 'Char. (recorded cubes)') + '</span><b>' + bdiLtr(fx(g.fk)) + '</b></div></div>'
       + barHtml(g, target)
-      + '<div class="note" style="margin-top:6px">' + L('عدد المكعبات ٢٨ يوم: ', '28d cubes: ') + bdiLtr(g.n) + ' · ' + L('صبّات: ', 'sets: ') + bdiLtr(g.setsN)
+      + '<div class="note" style="margin-top:6px">' + L('عدد المكعبات ٢٨ يوم: ', '28d cubes: ') + bdiLtr(g.n) + ' · ' + '<b>' + L('صبّات مستقلة: ', 'independent casts: ') + bdiLtr(g.setsN) + '</b>'
       + ' · ' + L('المكعبات فوق الهدف: ', 'cubes at/above target: ') + bdiLtr(g.cubesPass + '/' + g.n)
       + (g.sd != null ? ' · SD ' + bdiLtr(fx(g.sd, 1)) : '') + (g.min != null ? ' · ' + L('أقل مكعب ', 'lowest ') + bdiLtr(fx(g.min)) : '')
       + (accept ? ' · ' + accept : '') + '</div>' + costLine(g);
@@ -188,29 +188,29 @@
     if (B.recs.length < 2 || !B.sg) return { err: 'data' };
     const mdl = fitModel(B.pairs, c); if (!mdl) return { err: 'model' };
     const delta = B.delta != null ? B.delta : 57.75;
-    const sandR = levelMean(B.recs, 'sandSh', c), g1R = levelMean(B.recs, 'g1Sh', c), spR = levelMean(B.recs.filter(r => r.spPct != null), 'spPct', c);
-    if (!sandR || !g1R || !spR) return { err: 'data' };
+    const sandR = levelMean(B.recs, 'sandSh', c), g1R = levelMean(B.recs, 'g1Sh', c);
+    if (!sandR || !g1R) return { err: 'data' };
     const wLo = Math.ceil(B.wMin / 5) * 5, wHi = B.wMax;
     const wReq = c / ((T + delta - mdl.b) / mdl.a);
     const wA = Math.round(Math.min(wHi, Math.max(wLo, wReq)));
     const mk = (tag, w, dsp) => {
-      const sp = Math.max(0, Math.round((c * spR.v / 100 + dsp) * 10) / 10);
-      const vol = 1000 - c / 3.15 - w - sp, agg = vol * B.sg, sand = agg * sandR.v, g = agg - sand, g1 = g * g1R.v, g2 = g - g1;
+      const sp = null; // admixture is never suggested automatically
+      const vol = 1000 - c / 3.15 - w, agg = vol * B.sg, sand = agg * sandR.v, g = agg - sand, g1 = g * g1R.v, g2 = g - g1;
       const pred = mdl.a * (c / w) + mdl.b;
       const r1 = (v) => Math.round(v * 10) / 10;
       return { tag, c, w, wc: w / c, sp, sand: r1(sand), g1: r1(g1), g2: r1(g2), pred };
     };
-    return { A: mk('A', wA, 0), B: mk('B', wA - 10, 0.5), C: mk('C', wA + 10, -0.5), delta, mdl, B_: B, sandR, g1R, spR, wReq, clamped: Math.round(wReq) !== wA };
+    return { A: mk('A', wA, 0), B: mk('B', Math.max(B.wMin, wA - 10), 0), C: mk('C', Math.min(B.wMax, wA + 10), 0), delta, mdl, B_: B, sandR, g1R, wReq, clamped: Math.round(wReq) !== wA };
   }
   function designHtml(d, c, T, open) {
-    const hd = '<div class="card" id="sgDes"><details' + (open ? ' open' : '') + '><summary style="cursor:pointer;font-weight:700;color:var(--accent)">' + L('خلطة استرشادية (تجريبية) لأسمنت ' + fx(c) + ' وهدف ' + fx(T), 'Guide trial mix for cement ' + fx(c) + ' and target ' + fx(T)) + '</summary>';
-    const warn = '<div class="msg warn" style="margin:8px 0"><b>' + L('استرشادية / تجريبية: نقطة بداية بس.', 'Guide / trial mix: a starting point only.') + '</b> ' + L('لازم باتش تجريبي ومكعبات (٣ على ٧ أيام و٣ على ٢٨ يوم) قبل الاعتماد. المقاومة المكتوبة تقدير من معادلة ورقه، مش نتيجة كسر.', 'It needs a trial batch and cubes (3 at 7 days, 3 at 28 days) before adoption. The strength shown is an estimate from your sheet equation, not a cube result.') + '</div>';
+    const hd = '<div class="card" id="sgDes"><details' + (open ? ' open' : '') + '><summary style="cursor:pointer;font-weight:700;color:var(--accent)">' + L('تجربة استرشادية لأسمنت ' + fx(c) + ' وهدف ' + fx(T) + ' (مش وصفة إنتاج)', 'Experimental guide for cement ' + fx(c) + ' and target ' + fx(T) + ' (not a production recipe)') + '</summary>';
+    const warn = '<div class="msg warn" style="margin:8px 0"><b>' + L('استرشادية / تجريبية: تجربة بس، مش وصفة إنتاج.', 'Guide / experimental: for trial only, not a production recipe.') + '</b> ' + L('الأرقام أمثلة توضيحية من نسب خلطاتك. لازم باتش تجريبي ومكعبات (٣ على ٧ أيام و٣ على ٢٨ يوم) قبل أي اعتماد. التقدير من معادلة أرقام ورقه المتوقعة، مش من نتايج كسر فعلية، وماهوش نتيجة متحقق منها. الإضافة مش بتتقترح.', 'The numbers are illustrations from your mix proportions. A trial batch and cubes (3 at 7 days, 3 at 28 days) are required before any adoption. The estimate fits the predicted strengths in your workbook, not actual cube results, and is not a verified result. No admixture dose is suggested.') + '</div>';
     if (d.err) return hd + warn + '<div class="note">' + (d.err === 'model' ? L('مفيش خلطات كفاية في بياناتك فيها مقاومة متوقعة (Bolomey) عشان أبني تقدير. سجّل أو استورد خلطات أكتر.', 'Not enough mixes with a recorded predicted strength to build an estimate.') : L('محتاج على الأقل خلطتين مسجلين بالمكونات كاملة (أسمنت، ماء، رمل، سن).', 'Need at least two mixes with a full recipe (cement, water, sand, gravel).')) + '</div></details></div>';
-    const r5 = (v) => Math.round(v / 5) * 5, cols = [d.A, d.B, d.C], names = { A: L('أ (الأساسي)', 'A (base)'), B: L('ب (ماء أقل)', 'B (less water)'), C: L('ج (ماء أكتر)', 'C (more water)') };
+    const r5 = (v) => Math.round(v / 5) * 5, cols = [d.A, d.B, d.C], names = { A: L('مثال ١', 'Example 1'), B: L('مثال ٢ (ماء أقل)', 'Example 2 (less water)'), C: L('مثال ٣ (ماء أكتر)', 'Example 3 (more water)') };
     const A = d.A; let verdict;
-    if (A.pred >= T + d.delta) verdict = ['ok', L('التقدير فوق الهدف وفوق هامش ورقه (+' + fx(d.delta, 1) + ').', 'Estimate is above target and above your sheet margin (+' + fx(d.delta, 1) + ').')];
-    else if (A.pred >= T) verdict = ['warn', L('التقدير فوق الهدف لكن أقل من الهامش اللي ورقه بتطلبه (الهدف + ' + fx(d.delta, 1) + ' = ' + fx(T + d.delta) + '). مفيش ضمان: الباتش والمكعبات هي اللي تحكم.', 'Estimate is above target but below the margin your sheets use (target + ' + fx(d.delta, 1) + ' = ' + fx(T + d.delta) + '). No guarantee: the trial batch decides.')];
-    else verdict = ['bad', L('التقدير أقل من الهدف بالأسمنت ده. زوّد الأسمنت أو جرّب باتش ب.', 'Estimate is below the target with this cement. Raise the cement or try batch B.')];
+    if (A.pred >= T + d.delta) verdict = ['ok', L('تقدير النموذج فوق الهدف وفوق هامش ورقه (+' + fx(d.delta, 1) + '). ده مش نتيجة متحقق منها.', 'Model estimate is above target and above your sheet margin (+' + fx(d.delta, 1) + '). It is not a verified result.')];
+    else if (A.pred >= T) verdict = ['warn', L('تقدير النموذج فوق الهدف لكن أقل من الهامش اللي ورقه بتطلبه (الهدف + ' + fx(d.delta, 1) + ' = ' + fx(T + d.delta) + '). مفيش ضمان: الباتش والمكعبات هي اللي تحكم.', 'Estimate is above target but below the margin your sheets use (target + ' + fx(d.delta, 1) + ' = ' + fx(T + d.delta) + '). No guarantee: the trial batch decides.')];
+    else verdict = ['bad', L('تقدير النموذج أقل من الهدف بالأسمنت ده، وتقدير الماء محصور في مدى مياه خلطاتك. الأسمنت ده غالباً مش كفاية.', 'The model estimate is below the target with this cement, and water is kept inside your mixes\' range. This cement content is probably not enough.')];
     const row = (lab, f) => '<tr><td>' + lab + '</td>' + cols.map(x => '<td>' + f(x) + '</td>').join('') + '</tr>';
     const tbl = '<div class="sg-cmp"><table><thead><tr><th>' + L('المكون (لكل م³)', 'Component (per m³)') + '</th>' + cols.map(x => '<th>' + names[x.tag] + '</th>').join('') + '</tr></thead><tbody>'
       + row(L('أسمنت (كجم)', 'Cement (kg)'), x => bdiLtr(fx(x.c)))
@@ -219,15 +219,15 @@
       + row(L('رمل (كجم)', 'Sand (kg)'), x => bdiLtr(fx(x.sand, 1)))
       + row(L('سن 1 (كجم)', 'Gravel 1 (kg)'), x => bdiLtr(fx(x.g1, 1)))
       + row(L('سن 2 (كجم)', 'Gravel 2 (kg)'), x => bdiLtr(fx(x.g2, 1)))
-      + row(L('إضافة (لتر)', 'Admixture (L)'), x => bdiLtr(fx(x.sp, 1)))
-      + row(L('تقدير ٢٨ يوم (تقريبي)', 'Est. 28d (rough)'), x => bdiLtr('≈ ' + fx(r5(x.pred))))
+      + row(L('إضافة', 'Admixture'), x => '—')
+      + row(L('تقدير نموذج ٢٨ يوم (مش نتيجة)', 'Model est. 28d (not a result)'), x => bdiLtr('≈ ' + fx(r5(x.pred))))
       + row('', x => '<button class="btn sec small" data-sgsave="' + x.tag + '">' + L('احفظها (تجريبية)', 'Save as trial mix') + '</button>')
       + '</tbody></table></div>';
     const bm = d.B_.recs.filter(r => (d.sandR.at.indexOf(r.c) >= 0)).map(r => r.name).join('، ');
-    const why = '<div class="note" style="margin-top:6px">' + L('الأساس: خلطاتك المسجلة. الرمل ' + fx(d.sandR.v * 100, 1) + '% من الركام، سن1:سن2 = ' + fx(d.g1R.v * 100) + ':' + fx(100 - d.g1R.v * 100) + '، الإضافة ' + fx(d.spR.v, 1) + '% من الأسمنت (من خلطاتك عند أسمنت ' + d.sandR.at.join('/') + (bm ? ': ' + bm : '') + '). الماء بيتحدد من علاقة ' + d.mdl.n + ' خلطات من ورقك (مقاومة متوقعة مقابل أسمنت/ماء) ومحصور في مدى مياه خلطاتك (' + fx(d.B_.wMin) + ' إلى ' + fx(d.B_.wMax) + ' لتر). ' + (d.clamped ? 'الماء المحسوب للهدف + الهامش كان ' + fx(d.wReq) + ' لتر، خارج المدى العملي، فاتثبّت على ' + fx(A.w) + '. ' : '') + 'كثافة الأسمنت 3.15 (افتراض)، الركام ' + fx(d.B_.sg, 3) + ' (مستنتجة من ورقك). ماء امتصاص الركام مش محسوب في ماء الخلط (زي ورقك). السلمب مش متوقع هنا: يتقاس في الباتش.',
-      'Basis: your recorded mixes. Sand ' + fx(d.sandR.v * 100, 1) + '% of aggregate, gravel split ' + fx(d.g1R.v * 100) + ':' + fx(100 - d.g1R.v * 100) + ', admixture ' + fx(d.spR.v, 1) + '% of cement. Water comes from a fit of ' + d.mdl.n + ' of your sheet mixes (predicted strength vs cement/water), kept inside your mixes\' water range (' + fx(d.B_.wMin) + ' to ' + fx(d.B_.wMax) + ' L). Cement density 3.15 assumed, aggregate ' + fx(d.B_.sg, 3) + ' inferred from your sheets. Absorption water is not in the mixing water. Slump is not predicted: measure it in the batch.') + '</div>';
+    const why = '<div class="note" style="margin-top:6px">' + L('الأساس: خلطاتك المسجلة. الرمل ' + fx(d.sandR.v * 100, 1) + '% من الركام، سن1:سن2 = ' + fx(d.g1R.v * 100) + ':' + fx(100 - d.g1R.v * 100) + '، (من خلطاتك عند أسمنت ' + d.sandR.at.join('/') + (bm ? ': ' + bm : '') + '). الماء بيتحدد من علاقة ' + d.mdl.n + ' خلطات من ورقك (مقاومة متوقعة مقابل أسمنت/ماء) ومحصور في مدى مياه خلطاتك (' + fx(d.B_.wMin) + ' إلى ' + fx(d.B_.wMax) + ' لتر). ' + (d.clamped ? 'الماء المحسوب للهدف + الهامش كان ' + fx(d.wReq) + ' لتر، خارج المدى العملي، فاتثبّت على ' + fx(A.w) + '. ' : '') + 'كثافة الأسمنت 3.15 (افتراض)، الركام ' + fx(d.B_.sg, 3) + ' (مستنتجة من ورقك). ماء امتصاص الركام مش محسوب في ماء الخلط (زي ورقك). حجم الإضافة مش محسوب في توازن الحجم. السلمب مش متوقع هنا: يتقاس في الباتش.',
+      'Basis: your recorded mixes. Sand ' + fx(d.sandR.v * 100, 1) + '% of aggregate, gravel split ' + fx(d.g1R.v * 100) + ':' + fx(100 - d.g1R.v * 100) + '. Water comes from a fit of ' + d.mdl.n + ' of your sheet mixes (predicted strength vs cement/water), kept inside your mixes\' water range (' + fx(d.B_.wMin) + ' to ' + fx(d.B_.wMax) + ' L). Cement density 3.15 assumed, aggregate ' + fx(d.B_.sg, 3) + ' inferred from your sheets. Absorption water is not in the mixing water. Admixture volume is not in the volume balance. Slump is not predicted: measure it in the batch.') + '</div>';
     return hd + warn + '<div class="msg ' + (verdict[0] === 'ok' ? 'info' : verdict[0]) + '" style="margin:8px 0">' + verdict[1] + '</div>' + tbl
-      + '<div class="note">' + L('أ هو الأساسي. ب فيه ماء أقل ١٠ لتر وإضافة أعلى شوية لو أ طلع أقل من المطلوب. ج فيه ماء أكتر ١٠ لتر لو أ طلع عالي جداً. نجرّب بالنتيجة.', 'A is the base. B has 10 L less water and slightly more admixture if A falls short. C has 10 L more water if A is far above target. Decide from cube results.') + '</div>' + why + '</details></div>';
+      + '<div class="note">' + L('مستويات الماء دي أمثلة توضيحية جوه المدى اللي اتسجل في خلطاتك (' + fx(d.B_.wMin) + ' إلى ' + fx(d.B_.wMax) + ' لتر) بس. جرعة الإضافة بتتحدد في التجربة حسب مورّدك ومش بتتقترح هنا.', 'These water levels are illustrations inside the range recorded in your mixes (' + fx(d.B_.wMin) + ' to ' + fx(d.B_.wMax) + ' L) only. The admixture dose is set in the trial per your supplier and is not suggested here.') + '</div>' + why + '</details></div>';
   }
   function bindDesign(out, d, c, T) {
     out.querySelectorAll('[data-sgsave]').forEach(btn => {
@@ -236,8 +236,8 @@
         if (!window.confirm(L('تحفظ الخلطة دي كخلطة (تجريبية) غير معتمدة في تطبيقك؟', 'Save this as an unconfirmed (trial) mix in your app?'))) return;
         const now = nowIso();
         const rec = { id: uid(), name: L('استرشادية ' + fx(c) + '-' + fx(T) + ' ' + x.tag + ' (تجريبية)', 'Guide ' + fx(c) + '-' + fx(T) + ' ' + x.tag + ' (trial)'), grade: Math.round(T * 0.0980665 * 100) / 100,
-          cement_kg: x.c, water_l: x.w, wc: Math.round(x.wc * 10000) / 10000, sand_kg: x.sand, gravel1_kg: x.g1, gravel2_kg: x.g2, gravel_kg: Math.round((x.g1 + x.g2) * 10) / 10, admixture_ml: x.sp, unconfirmed: true,
-          notes: 'خلطة استرشادية (تجريبية) غير معتمدة من تصميم التطبيق. الهدف ' + fx(T) + ' كجم/سم²، التقدير التقريبي ' + fx(Math.round(x.pred / 5) * 5) + ' (تقدير من معادلة ورقه، مش نتيجة كسر). ماء حر، وماء الامتصاص غير محسوب. لازم باتش تجريبي ومكعبات ٧ و٢٨ يوم قبل الاعتماد. جرعة الإضافة تقديرية.',
+          cement_kg: x.c, water_l: x.w, wc: Math.round(x.wc * 10000) / 10000, sand_kg: x.sand, gravel1_kg: x.g1, gravel2_kg: x.g2, gravel_kg: Math.round((x.g1 + x.g2) * 10) / 10, admixture_ml: null, unconfirmed: true,
+          notes: 'خلطة استرشادية (تجريبية) غير معتمدة، مثال توضيحي مش وصفة إنتاج. الهدف ' + fx(T) + ' كجم/سم²، تقدير النموذج حوالي ' + fx(Math.round(x.pred / 5) * 5) + ' (من أرقام ورقه المتوقعة، مش نتيجة كسر ومش متحقق منه). ماء حر، وماء الامتصاص غير محسوب. الإضافة غير محددة، تتحدد في التجربة. لازم باتش تجريبي ومكعبات ٧ و٢٨ يوم قبل أي اعتماد.',
           created_at: now, updated_at: now };
         await dbPut('mixes', rec); toast(t('saved'));
       };
@@ -266,21 +266,22 @@
       if (!(cement > 0) || !(target > 0)) { out.innerHTML = '<div class="msg warn">' + L('اكتب الأسمنت والمقاومة المطلوبة بأرقام.', 'Enter both numbers.') + '</div>'; return; }
       const all = groups.map(g => analyse(g, target, cement)).filter(g => g.cement != null);
       const list = all.filter(g => Math.abs(g.cement - cement) < 0.001); // exact cement content only
-      const withData = list.filter(g => g.n > 0).sort((a, b) => a.tier - b.tier || (a.tier === 4 ? b.mean - a.mean : (b.fkMargin == null ? -1 : (a.fkMargin == null ? 1 : b.fkMargin - a.fkMargin))));
-      const noData = list.filter(g => g.n === 0);
+      const documented = list.filter(g => !g.single), notesOnly = list.filter(g => g.single && g.n > 0);
+      const withData = documented.filter(g => g.n > 0).sort((a, b) => a.tier - b.tier || (a.tier === 4 ? b.mean - a.mean : (b.fkMargin == null ? -1 : (a.fkMargin == null ? 1 : b.fkMargin - a.fkMargin))));
+      const noData = documented.filter(g => g.n === 0);
       const others = {}; all.forEach(g => { if (Math.abs(g.cement - cement) >= 0.001) { const o = others[g.cement] = others[g.cement] || { cement: g.cement, cubes: 0, items: 0 }; o.cubes += g.n; o.items += 1; } });
       let h = '';
       if (!withData.length) {
-        h += '<div class="msg warn"><b>' + (list.length ? L('فيه خلطات بأسمنت ' + fx(cement) + ' بالظبط لكن مفيش عليها كسر ٢٨ يوم، فمش قادر أرتبها.', 'Mixes with exactly ' + fx(cement) + ' kg cement exist but have no 28-day results, so they cannot be ranked.') : L('مفيش خلطة ولا صبّة مسجلة بأسمنت ' + fx(cement) + ' كجم بالظبط. اتقارن بالمطابق بس.', 'No recorded mix or set has exactly ' + fx(cement) + ' kg cement. Only exact matches are compared.')) + '</b><div style="margin-top:6px">'
+        h += '<div class="msg warn"><b>' + (notesOnly.length ? L('فيه نتايج ٢٨ يوم بأسمنت ' + fx(cement) + ' لكن من صبّات مش مربوطة بخلطة موثقة، فمش بترتّبها ولا بجمعها مع بعض.', 'There are 28-day results at ' + fx(cement) + ' kg but only from sets not linked to a documented mix, so they are not ranked or pooled.') : documented.length ? L('فيه خلطات بأسمنت ' + fx(cement) + ' بالظبط لكن مفيش عليها كسر ٢٨ يوم، فمش قادر أرتبها.', 'Mixes with exactly ' + fx(cement) + ' kg cement exist but have no 28-day results, so they cannot be ranked.') : L('مفيش خلطة ولا صبّة مسجلة بأسمنت ' + fx(cement) + ' كجم بالظبط. اتقارن بالمطابق بس.', 'No recorded mix or set has exactly ' + fx(cement) + ' kg cement. Only exact matches are compared.')) + '</b><div style="margin-top:6px">'
           + L('الناقص: نتايج كسر ٢٨ يوم لخلطة أسمنتها ' + fx(cement) + ' كجم (والأفضل ٣ مكعبات ٢٨ يوم أو أكتر).', 'Missing: 28-day cube results for a mix with ' + fx(cement) + ' kg cement (3+ cubes at 28 days preferred).') + '</div></div>';
         const ov = Object.values(others).sort((a, b) => a.cement - b.cement);
         if (ov.length) h += '<div class="card"><h3 style="margin-top:0">' + L('الأسمنت المسجل عندك (للعلم، مش داخل المقارنة)', 'Cement contents you have (for reference, not compared)') + '</h3>' + ov.map(o => '<div class="list-item" style="padding:6px 0"><div class="li-main"><b>' + bdiLtr(fx(o.cement) + ' kg') + '</b><div class="li-sub">' + (o.cubes ? L('مكعبات ٢٨ يوم: ', '28d cubes: ') + bdiLtr(o.cubes) : L('مفيش كسر ٢٨ يوم', 'no 28d results')) + '</div></div></div>').join('') + '</div>';
       }
       else {
-        const best = withData[0], T = TIER[best.tier]();
-        h += '<div class="sg-hero ' + (T.c === 'ok' ? '' : T.c) + '"><div class="sg-top"><div><div class="sg-sub">' + L('الأفضل لطلبك: أسمنت ', 'Best for your request: cement ') + bdiLtr(fx(cement) + ' kg') + L(' ومقاومة ', ' and ') + bdiLtr(fx(target)) + '</div><h2>' + bdiAr(nameOf(best)) + '</h2>'
+        const best = withData[0], T = TIER[best.tier](best);
+        h += '<div class="sg-hero ' + (T.c === 'ok' ? '' : T.c) + '"><div class="sg-top"><div><div class="sg-sub">' + L('أعلى نتيجة مسجلة لطلبك: أسمنت ', 'Highest recorded result for your request: cement ') + bdiLtr(fx(cement) + ' kg') + L(' ومقاومة ', ' and ') + bdiLtr(fx(target)) + '</div><h2>' + bdiAr(nameOf(best)) + '</h2>'
           + '<div class="sg-sub">' + L('الأسمنت: ', 'Cement: ') + bdiLtr(fx(best.cement) + ' kg') + (best.src === 'notes' ? ' (' + L('من ملاحظات الصبّات', 'from set notes') + ')' : '') + ' · '
-          + L('مطابق للمطلوب بالظبط', 'exact match') + '</div></div>'
+          + L('أسمنت مطابق بالظبط', 'exact cement match') + ' · ' + L('الترتيب بنتايج مسجلة، مش ضمان ثبات', 'ranking by recorded results, not a consistency guarantee') + '</div></div>'
           + '</div><div style="margin:8px 0 0"><span class="badge ' + T.c + '">' + T.t + '</span></div>'
           + metrics(best, target) + recipeHtml(best.mix) + '<details style="margin-top:8px;font-size:12.5px"><summary style="cursor:pointer;color:var(--accent);font-weight:600">' + L('الصبّات اللي اتحسبت', 'Sets used') + ' (' + best.sets.length + ')</summary>' + best.sets.map(s => '<div style="padding:3px 0">' + bdiAr(s.label) + (s.__avg28 != null ? ' · ' + bdiLtr(fx(s.__avg28)) : ' · ' + L('بدون ٢٨ يوم', 'no 28d')) + '</div>').join('') + '</details>'
           + (best.tier === 4 ? '<div class="msg warn" style="margin-top:8px">' + L('مفيش خلطة مثبتة بتحقق الهدف ده. دي أقرب واحدة، وناقصها ' + fx(-best.margin) + ' كجم/سم² في المتوسط. محتاج خلطة بأسمنت أعلى أو w/c أقل، وتتجرب وتتكسر.', 'No proven mix meets this target. This is the closest; it is short by ' + fx(-best.margin) + ' kg/cm² on average. It needs more cement or lower w/c, then trial cubes.') + '</div>' : '')
@@ -291,18 +292,20 @@
         if (withData.length > 1) {
           h += '<h3 style="margin:6px 4px">' + L('التفاصيل لكل خيار', 'Details per option') + '</h3>';
           withData.slice(1).forEach((g, i) => {
-            const T2 = TIER[g.tier]();
+            const T2 = TIER[g.tier](g);
             h += '<div class="sg-cand"><div class="sg-top"><div><b><span class="sg-rk">' + (i + 2) + '</span>' + bdiAr(nameOf(g)) + '</b><div class="sg-sub">' + L('الأسمنت: ', 'Cement: ') + bdiLtr(fx(g.cement) + ' kg') + (g.src === 'notes' ? ' (' + L('من الملاحظات', 'from notes') + ')' : '') + '</div></div></div><div style="margin:6px 0 0"><span class="badge ' + T2.c + '">' + T2.t + '</span></div>' + metrics(g, target)
               + '<details><summary>' + L('الصبّات اللي اتحسبت', 'Sets used') + ' (' + g.sets.length + ')</summary>' + g.sets.map(s => '<div style="padding:3px 0">' + bdiAr(s.label) + (s.__avg28 != null ? ' · ' + bdiLtr(fx(s.__avg28)) : ' · ' + L('بدون ٢٨ يوم', 'no 28d')) + '</div>').join('') + '</details></div>';
           });
         }
         h += '<div class="card"><h3 style="margin-top:0">' + L('إزاي بنرتّب', 'How it is ranked') + '</h3><div class="note">'
-          + L('١) المتوسط والهامش من نتايج ٢٨ يوم الفعلية بس، من غير أي تقدير. ٢) المقاومة المميزة = المتوسط − ١٫٦٤ × الانحراف المعياري (٥٪ فشل مسموح). لو أعلى من الهدف يبقى الخلطة بتحققه بثقة. ٣) «موصى بها» تحتاج ٣ مكعبات ٢٨ يوم على الأقل (نصف مكعبات صبّة الـ٦، والباقي ٧ يوم). ٤) الأسمنت لازم يطابق المطلوب بالظبط. أي خلطة بأسمنت تاني بتتستبعد تماماً. ٥) لو الصبّة مش مربوطة بخلطة، الأسمنت بيتقرا من ملاحظاتها ومكتوب كده.', '1) Mean and margin use real 28-day results only. 2) Characteristic = mean − 1.64 × SD (5% defects allowed); above target means reliable. 3) "Recommended" needs 3+ cubes at 28 days (half of a 6-cube pour; the rest are 7-day). 4) Cement must match the request exactly; any other cement content is excluded. 5) Unlinked sets take cement from their notes and are marked so.') + '</div></div>';
+          + L('١) المتوسط والهامش من نتايج ٢٨ يوم المسجلة بس، من غير أي تقدير. ٢) المقاومة المميزة = المتوسط − ١٫٦٤ × الانحراف على المكعبات المسجلة. مكعبات الصبّة الواحدة متقاربة، فدي ملاحظة على اللي اتسجل مش إثبات إن العملية ثابتة بين صبّات مستقلة. ٣) «تحقق في اختبار واحد» معناها ٣ مكعبات ٢٨ يوم على الأقل مع مميزة فوق الهدف، وعدد الصبّات المستقلة مكتوب جنبها. ٤) الأسمنت لازم يطابق المطلوب بالظبط. ٥) الصبّات غير المربوطة بخلطة موثقة ما بتتجمعش ولا بتترتب، بتظهر لوحدها تحت.', '1) Mean and margin use recorded 28-day results only, no estimates. 2) Characteristic = mean − 1.64 × SD over the recorded cubes. Cubes from one cast are close to each other, so this describes what was recorded; it does not prove the process is consistent across independent casts. 3) "Met the target in one observed test" means 3+ cubes at 28 days with characteristic above target; the number of independent casts is shown next to it. 4) Cement must match exactly. 5) Sets not linked to a documented mix are never pooled or ranked; they are listed separately below.') + '</div></div>';
       }
+      if (notesOnly.length) h += '<div class="card"><h3 style="margin-top:0">' + L('صبّات غير مربوطة بخلطة موثقة (مش مترتبة ومش مجمّعة)', 'Sets not linked to a documented mix (not ranked, not pooled)') + '</h3><div class="note">' + L('الأسمنت مقروء من ملاحظات كل صبّة. كل صبّة نتيجة لوحدها. اربطها بخلطة عشان تدخل الترتيب.', 'Cement is read from each set\'s notes. Each set is its own single result. Link it to a mix to enter the ranking.') + '</div>'
+        + notesOnly.map(g => '<div class="list-item" style="padding:6px 0"><div class="li-main"><b>' + bdiAr(g.sets[0].label) + '</b><div class="li-sub">' + L('مكعبات ٢٨ يوم: ', '28d cubes: ') + bdiLtr(g.n) + ' · ' + L('متوسط ', 'mean ') + bdiLtr(fx(g.mean)) + (g.min != null ? ' · ' + L('أقل مكعب ', 'lowest ') + bdiLtr(fx(g.min)) : '') + ' · ' + L('اختبار واحد', 'one test') + '</div></div></div>').join('') + '</div>';
       if (noData.length) h += '<div class="card"><h3 style="margin-top:0">' + L('خلطات بدون نتايج ٢٨ يوم (غير مقارَنة)', 'Mixes without 28-day results (not compared)') + '</h3>'
         + noData.slice(0, 6).map(g => '<div class="list-item" style="padding:6px 0"><div class="li-main"><b>' + bdiAr(nameOf(g)) + '</b><div class="li-sub">' + L('أسمنت ', 'Cement ') + bdiLtr(fx(g.cement)) + (g.mean7 != null ? ' · ' + L('متوسط ٧ أيام ', '7d mean ') + bdiLtr(fx(g.mean7)) : '') + (g.mix && g.mix.wc ? ' · w/c ' + esc(g.mix.wc) : '') + '</div>' + (g.sets.length ? '<div class="li-sub">' + L('صبّات مربوطة: ', 'linked sets: ') + bdiLtr(g.sets.length) + L(' · هتدخل المقارنة أول ما نتايج ٢٨ يوم تتسجل', ' · will join the comparison once 28-day results are recorded') + '</div>' : '') + costLine(g) + '</div></div>').join('') + '</div>';
       if (noCement.length) h += '<div class="msg info">' + L(noCement.length + ' صبّة ليها نتايج ٢٨ يوم لكن مش مربوطة بخلطة ومفيهاش كمية أسمنت في الملاحظات، فمش داخلة في المقارنة: ', noCement.length + ' sets have 28-day results but no mix and no cement in notes, so they are excluded: ') + noCement.slice(0, 4).map(s => bdiAr(s.label)).join('، ') + L('. اربطها بخلطة عشان تدخل.', '. Link them to a mix to include them.') + '</div>';
-      const dz = designMix(allMixes, cement, target); const hasRec = withData.length && withData[0].tier === 1;
+      const dz = designMix(allMixes, cement, target); const hasRec = false; // nothing here is proven; keep the design card open
       out.innerHTML = h + designHtml(dz, cement, target, !hasRec);
       if (!dz.err) bindDesign(out, dz, cement, target);
     };
