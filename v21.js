@@ -18,7 +18,7 @@ const V21_AR = {
   mrMonth: 'الشهر', mrGen: 'إنشاء PDF', mrPreview: 'الملخص', mrSets: 'عدد المجموعات', mrTested: 'مكعبات مكسورة', mrFail: 'مجموعات أقل من الحدود', mrAvg28: 'متوسط 28 يوم',
   mrSecSum: 'ملخص الشهر', mrSecMix: 'حسب الخلطة', mrSecSets: 'المجموعات', mrSecChart: 'اتجاه المقاومة (28 يوم)', mrSecDiag: 'ملاحظات وتشخيص',
   mrColDate: 'التاريخ', mrColSet: 'الكود', mrColMix: 'الخلطة', mrColSets: 'مجموعات', mrColAvg7: 'متوسط 7', mrColAvg28: 'متوسط 28', mrColFail: 'أقل من الحدود', mrColSlump: 'هبوط', mrColTemp: 'حرارة',
-  mrColStat: 'الحالة', mrPass: 'مطابق', mrFailS: 'أقل من الحدود', mrPend: 'قيد الانتظار', mrInsuf: 'غير كافٍ', mrNoSets: 'مفيش مجموعات في الشهر ده', mrPeriod: 'الفترة', mrPdfFail: 'تعذر إنشاء الملف',
+  mrColStat: 'الحالة', mrColPct: '٪ المستهدف', mrPass: 'مطابق', mrFailS: 'أقل من الحدود', mrPend: 'قيد الانتظار', mrInsuf: 'غير كافٍ', mrNoSets: 'مفيش مجموعات في الشهر ده', mrPeriod: 'الفترة', mrPdfFail: 'تعذر إنشاء الملف',
   mrAllProj: 'كل المشاريع', mrProj: 'المشروع', mrUnit: 'الوحدة', mrNoteNoLimit: 'للمتابعة. قيم الحدود مدخلة من المستخدم وغير موثقة.'
 };
 const V21_EN = {
@@ -37,7 +37,7 @@ const V21_EN = {
   mrMonth: 'Month', mrGen: 'Create PDF', mrPreview: 'Summary', mrSets: 'Sets', mrTested: 'Cubes tested', mrFail: 'Sets below limits', mrAvg28: '28-day average',
   mrSecSum: 'Month summary', mrSecMix: 'By mix', mrSecSets: 'Sets', mrSecChart: 'Strength trend (28 days)', mrSecDiag: 'Notes and diagnosis',
   mrColDate: 'Date', mrColSet: 'Code', mrColMix: 'Mix', mrColSets: 'Sets', mrColAvg7: '7d avg', mrColAvg28: '28d avg', mrColFail: 'Below limits', mrColSlump: 'Slump', mrColTemp: 'Temp',
-  mrColStat: 'Status', mrPass: 'Conforms', mrFailS: 'Below limits', mrPend: 'Pending', mrInsuf: 'Insufficient', mrNoSets: 'No sets in this month', mrPeriod: 'Period', mrPdfFail: 'Could not create the file',
+  mrColStat: 'Status', mrColPct: '% of target', mrPass: 'Conforms', mrFailS: 'Below limits', mrPend: 'Pending', mrInsuf: 'Insufficient', mrNoSets: 'No sets in this month', mrPeriod: 'Period', mrPdfFail: 'Could not create the file',
   mrAllProj: 'All projects', mrProj: 'Project', mrUnit: 'Unit', mrNoteNoLimit: 'For monitoring. Limit values are user-entered and unverified.'
 };
 Object.assign(STR.ar, V21_AR); Object.assign(STR.en, V21_EN);
@@ -253,7 +253,13 @@ function v21PdfBuild(JsPDF, d) {
       if (o.fill) { pdf.setFillColor.apply(pdf, o.fill); pdf.rect(X[i], y, widths[i], hgt, 'F'); }
       pdf.setDrawColor.apply(pdf, o.border || BORDER); pdf.setLineWidth(0.2); pdf.rect(X[i], y, widths[i], hgt, 'S');
       const col = (o.colors && o.colors[i]) || o.color || [26, 26, 26];
-      txt(c, X[i] + widths[i] / 2, y + hgt / 2 + 1.2, { size: o.size || 9, bold: o.bold || (o.boldCols && o.boldCols[i]), color: col, align: 'center' });
+      const bold = !!(o.bold || (o.boldCols && o.boldCols[i]));
+      let size = o.size || 9, str = String(c == null ? '' : c);
+      const maxW = widths[i] - 3;
+      let w = width(window.MxPdf.visual(str, 'auto'), size, bold);
+      while (w > maxW && size > 6) { size -= 0.5; w = width(window.MxPdf.visual(str, 'auto'), size, bold); }
+      if (w > maxW) { while (str.length > 2 && width(window.MxPdf.visual(str + '\u2026', 'auto'), size, bold) > maxW) str = str.slice(0, -1); str += '\u2026'; }
+      txt(str, X[i] + widths[i] / 2, y + hgt / 2 + 1.2, { size, bold, color: col, align: 'center' });
     });
     y += hgt;
   };
@@ -274,7 +280,7 @@ function v21PdfBuild(JsPDF, d) {
   if (!d.sets.length) { txt(d.L.noSets, anchor, y + 2, { size: 10, align: al, dir }); y += 10; }
   else {
     section(d.L.secMix); y += 1;
-    table(d.mixHead, d.mixRows, [50, 24, 30, 30, 46], null);
+    table(d.mixHead, d.mixRows, [44, 20, 28, 28, 22, 38], null);
     if (d.chart) {
       const ch = 62; if (y + 12 + ch > BOT - 4) newPage();
       section(d.L.secChart); y += 1; pdf.addImage(d.chart, 'PNG', L, y, R - L, ch); y += ch + 6;
@@ -354,7 +360,9 @@ async function v21MonthlyPdf(m) {
     }
     const first = m.rows[0];
     const seq = m.rows.map(x => x);
+    const pctOf = (v, mix) => { const g = gradeMpa(mix); return (v != null && g) ? fmtNum(v / g * 100, 1) : '-'; };
     const rowsD = seq.map(x => [x.set.date, x.set.label, x.mix ? x.mix.name : '-', v21Fmt(x.a7), v21Fmt(x.a28),
+      pctOf(x.a28 != null ? x.a28 : x.a7, x.mix),
       x.set.slump_mm != null ? fmtNum(x.set.slump_mm, 0) : '-', x.set.temp_c != null ? fmtNum(x.set.temp_c, 1) : '-', t(v21StatusKey(x.ev))]);
     const diagItems = seq.filter(x => (x.set.diagnosis_text && x.set.diagnosis_text.trim()) || x.ev.status === 'fail').map(x => {
       const txtD = (x.set.diagnosis_text && x.set.diagnosis_text.trim()) || diagnose(x.specs, x.mix).map(k => t(k)).join(' · ');
@@ -367,12 +375,13 @@ async function v21MonthlyPdf(m) {
       proj: null,
       kpi: [[t('mrSets'), String(m.rows.length)], [t('mrTested'), String(m.tested)], [t('mrFail'), String(m.fails)], [t('mrAvg28') + ' ' + u, m.avg28 != null ? fmtStrength(m.avg28) : '-']],
       sets: m.rows,
-      mixHead: [t('mrColMix'), t('mrColSets'), t('mrColAvg7') + ' ' + u, t('mrColAvg28') + ' ' + u, t('mrColFail')],
-      mixRows: m.mixes.map(o => [o.name, String(o.n), o.a7.length ? fmtStrength(o.a7.reduce((a, b) => a + b, 0) / o.a7.length) : '-', o.a28.length ? fmtStrength(o.a28.reduce((a, b) => a + b, 0) / o.a28.length) : '-', String(o.fail)]),
+      mixHead: [t('mrColMix'), t('mrColSets'), t('mrColAvg7') + ' ' + u, t('mrColAvg28') + ' ' + u, t('mrColPct'), t('mrColFail')],
+      mixRows: m.mixes.map(o => { const mv = o.a28.length ? o.a28.reduce((a, b) => a + b, 0) / o.a28.length : (o.a7.length ? o.a7.reduce((a, b) => a + b, 0) / o.a7.length : null);
+      return [o.name, String(o.n), o.a7.length ? fmtStrength(o.a7.reduce((a, b) => a + b, 0) / o.a7.length) : '-', o.a28.length ? fmtStrength(o.a28.reduce((a, b) => a + b, 0) / o.a28.length) : '-', (mv != null && o.grade) ? fmtNum(mv / o.grade * 100, 1) : '-', String(o.fail)]; }),
       chart,
-      setHead: [t('mrColDate'), t('mrColSet'), t('mrColMix'), t('mrColAvg7'), t('mrColAvg28'), t('mrColSlump'), t('mrColTemp'), t('mrColStat')],
-      setW: [22, 28, 24, 18, 18, 14, 14, 42],
-      setRows: rowsD, setFail: seq.map(x => x.ev.status === 'fail'), statCol: 7,
+      setHead: [t('mrColDate'), t('mrColSet'), t('mrColMix'), t('mrColAvg7'), t('mrColAvg28'), t('mrColPct'), t('mrColSlump'), t('mrColTemp'), t('mrColStat')],
+      setW: [18, 34, 22, 15, 15, 20, 12, 12, 32],
+      setRows: rowsD, setFail: seq.map(x => x.ev.status === 'fail'), statCol: 8,
       diagItems, sig: [t('rpSigQC'), t('rpSigLab'), t('rpSigPM')]
     };
     const pdf = v21PdfBuild(window.jspdf.jsPDF, data);
