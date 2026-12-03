@@ -1,6 +1,6 @@
 {
- "name": "MixOra Go",
- "short_name": "MixOra Go",
+ "name": "MixOra CMD",
+ "short_name": "MixOra CMD",
  "description": "Concrete cube QC - offline mobile companion",
  "start_url": "./index.html",
  "scope": "./",
