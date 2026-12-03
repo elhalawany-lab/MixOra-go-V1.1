@@ -21,6 +21,8 @@ const SET_DEFAULTS = {
 
 // ---------- settings (localStorage) ----------
 let S = loadSettings();
+function repLogo() { return S.logo || (S.logoOff ? null : (window.MX_LOGO_DEFAULT || null)); }
+function repCompany() { return S.company != null ? S.company : (S.lang === 'en' ? 'Madkour Ready Mix' : 'شركة مدكور للخرسانة الجاهزة'); }
 function mergeSettings(raw) {
   raw = raw || {};
   return Object.assign({}, SET_DEFAULTS, raw, {
@@ -70,7 +72,7 @@ const STR = {
     dueBanner: 'مستحق للكسر', due7: 'كسر 7 أيام', due28: 'كسر 28 يوم', setsWord: 'عينة',
     schedTitle: 'جدول كسر المكعبات', schedNote: 'كل عينة لسه فيها مكعبات 7 أو 28 يوم ما اتكسرتش، مرتبة بتاريخ الاستحقاق. بيتحدث تلقائيًا لما تدخل نتيجة الكسر.', schedNone: 'مفيش مكعبات منتظرة الكسر', schedOver: 'متأخر', schedToday: 'النهارده', schedIn: 'بعد', schedLeft: 'متبقي',
     aboutVer: 'MixOra Go - نسخة الويب 2.0', brand: 'اسم التطبيق', brandSubT: 'السطر الفرعي', accentT: 'لون التمييز',
-    logoTitle: 'شعار الشركة في التقرير', logoUpload: 'رفع الشعار', logoClear: 'إزالة الشعار', logoSaved: 'اتحفظ الشعار على الجهاز', logoBad: 'ملف صورة غير صالح',
+    companyT: 'اسم الشركة في التقرير', logoTitle: 'شعار الشركة في التقرير', logoUpload: 'رفع الشعار', logoClear: 'إزالة الشعار', logoSaved: 'اتحفظ الشعار على الجهاز', logoBad: 'ملف صورة غير صالح',
     logoNote: 'الشعار بيتحفظ على جهازك بس ومش بيترفع لأي سيرفر، وبيظهر في ترويسة التقرير.',
     insufficient: 'بيانات غير كافية', minSpecimens: 'عدد مكعبات غير كافٍ', noGrade: 'الخلطة من غير درجة مستهدفة', cube: 'مكعب',
     badNumber: 'رقم غير واضح - اتأكد من المكتوب',
@@ -250,7 +252,7 @@ const STR = {
     dueBanner: 'Due for crushing', due7: '7-day break', due28: '28-day break', setsWord: 'set(s)',
     schedTitle: 'Crushing schedule', schedNote: 'Every set with uncrushed 7- or 28-day cubes, ordered by due date. Updates automatically when you enter a crushing result.', schedNone: 'No cubes waiting to be crushed', schedOver: 'Overdue', schedToday: 'Today', schedIn: 'in', schedLeft: 'left',
     aboutVer: 'MixOra Go - web v2.0', brand: 'App name', brandSubT: 'Subtitle', accentT: 'Accent color',
-    logoTitle: 'Company logo in report', logoUpload: 'Upload logo', logoClear: 'Remove logo', logoSaved: 'Logo saved on device', logoBad: 'Invalid image file',
+    companyT: 'Company name in report', logoTitle: 'Company logo in report', logoUpload: 'Upload logo', logoClear: 'Remove logo', logoSaved: 'Logo saved on device', logoBad: 'Invalid image file',
     logoNote: 'The logo is stored on your device only, never uploaded anywhere, and shows in the report header.',
     insufficient: 'Insufficient data', minSpecimens: 'Too few specimens', noGrade: 'Mix has no target grade', cube: 'cube',
     badNumber: 'Unclear number - check the entry',
@@ -1256,21 +1258,19 @@ async function reportView(set, mix, specs, ev, diags) {
   const autoDiag = diags.length ? diags.map(d => t(d)).join(' · ') : t('diagNone');
   const diagTxt = (set.diagnosis_text && set.diagnosis_text.trim()) ? set.diagnosis_text.trim() : (ev.status === 'fail' ? autoDiag : t('rpDiagDefault'));
   const box = openModal(
-    '<div class="report-doc"><div class="rep-head">' + (S.logo ? '<img class="rep-logo" src="' + S.logo + '" alt="">' : '<span></span>') + '<div class="rep-tt"><div class="rep-title">' + t('rpTitle') + '</div>'
+    '<div class="report-doc"><div class="rep-head">' + (repLogo() ? '<img class="rep-logo" src="' + repLogo() + '" alt="">' : '<span></span>') + '<div class="rep-tt">' + (repCompany() ? '<div class="rep-co">' + esc(repCompany()) + '</div>' : '') + '<div class="rep-title">' + t('rpTitle') + '</div>'
     + '<div class="rep-meta">' + t('rpSet') + ': ' + bdiAr(set.label) + ' &nbsp;|&nbsp; ' + t('rpDate') + ': ' + bdiLtr(todayStr()) + '</div></div></div>'
     + '<h3 class="rep-h">' + t('rpSecInfo') + '</h3><div class="tbl"><table class="rep-info"><tbody>'
     + '<tr><th data-rl="project">' + t('project') + '</th><td data-rl="project">' + bdiAr(set.project || '-') + '</td><th>' + t('mix') + '</th><td>' + bdiLtr(mix ? mix.name : '-') + '</td></tr>'
     + '<tr><th>' + t('rpCast') + '</th><td>' + bdiLtr(set.date + (set.pour_time ? '  ' + set.pour_time : '')) + '</td><th>' + t('target') + '</th><td>' + (g ? bdiLtr(fmtNum(g, 1) + ' MPa / ' + fmtNum(g * KGCM2_PER_MPA, 0) + ' kg/cm²') : '-') + '</td></tr>'
     + (set.slump_mm != null || set.temp_c != null || set.pour_time ? '<tr data-rl="fresh"><th>' + t('slumpMm') + '</th><td>' + (set.slump_mm != null ? bdiLtr(fmtNum(set.slump_mm, 0)) : '-') + '</td><th>' + t('tempC') + '</th><td>' + (set.temp_c != null ? bdiLtr(fmtNum(set.temp_c, 1)) : '-') + '</td></tr>' : '')
-    + (mix && mix.cement_kg ? '<tr data-rl="mix"><th>' + t('cement') + '</th><td>' + esc(mix.cement_kg || '-') + '</td><th>w/c</th><td>' + esc(mix.wc || '-') + '</td></tr>' : '')
-    + (mix && (mix.gravel1_kg != null || mix.gravel2_kg != null) ? '<tr data-rl="mix"><th>' + t('gravel1') + '</th><td>' + esc(mix.gravel1_kg ?? '-') + '</td><th>' + t('gravel2') + '</th><td>' + esc(mix.gravel2_kg ?? '-') + '</td></tr>' : (mix && mix.gravel_kg != null ? '<tr data-rl="mix"><th>' + t('gravel') + '</th><td>' + esc(mix.gravel_kg) + '</td><th></th><td></td></tr>' : ''))
     + '</tbody></table></div>'
     + '<h3 class="rep-h">' + t('rpSecRes') + '</h3><div class="tbl"><table class="rep-res"><thead><tr><th>' + t('label') + '</th><th class="n">' + t('rpAgeDay') + '</th><th class="n" data-rl="kn">' + t('rpKn') + '</th><th class="n">MPa</th><th class="n" data-rl="kgcm2">kg/cm²</th><th class="n">' + t('rpPct') + '</th></tr></thead><tbody>' + rows + '</tbody></table></div>'
     + '<div data-rl="avgs"><h3 class="rep-h">' + t('rpSecAvg') + '</h3><div class="tbl"><table class="rep-avg"><thead><tr><th class="n">' + t('rpAgeDay') + '</th><th class="n">MPa</th><th class="n" data-rl="kgcm2">kg/cm²</th><th class="n">' + t('rpPct') + '</th></tr></thead><tbody>' + avgs + '</tbody></table></div></div>'
     + '<div data-rl="eval"><h3 class="rep-h">' + t('evalTitle') + '</h3>' + limTbl + (belowLine ? '<div class="rep-fail">' + esc(belowLine) + '</div>' : '')
     + '</div><div data-rl="diag"><h3 class="rep-h">' + t('diagnosis') + '</h3><div class="rep-diag" id="rpDiagView">' + esc(diagTxt) + '</div></div>'
     + '<div class="rep-sig" data-rl="sig"><div>' + esc(t('rpSigQC')) + '</div><div>' + esc(t('rpSigLab')) + '</div><div>' + esc(t('rpSigPM')) + '</div></div></div>'
-    + '<div class="noprint" style="margin-top:12px" data-diagbox><label for="rpDiagTx" style="font-weight:700;font-size:13px">' + t('rpDiagEdit') + '</label><textarea id="rpDiagTx" rows="3" style="width:100%;margin-top:4px">' + esc(diagTxt) + '</textarea><button class="btn sec small" id="rpDiagReset" type="button" style="margin-top:6px">' + t('rpDiagReset') + '</button></div><div class="noprint rl-tog" style="margin-top:12px"><div class="note">' + t('repToggles') + '</div>' + ['project', 'mix', 'kn', 'kgcm2', 'avgs', 'eval', 'diag', 'sig'].map(k => '<label class="rl-opt"><input type="checkbox" data-rlk="' + k + '"' + ((S.repHide || {})[k] ? '' : ' checked') + '>' + t('rt_' + k) + '</label>').join('') + '</div><div class="row-actions noprint" style="margin-top:14px"><button class="btn" id="rpPdf">' + t('pdfBtn') + '</button><button class="btn sec" id="rpPrint">' + t('print') + '</button><button class="btn sec" id="rpShare">' + t('share') + '</button><button class="btn sec" id="rpClose">' + t('close') + '</button></div>');
+    + '<div class="noprint" style="margin-top:12px" data-diagbox><label for="rpDiagTx" style="font-weight:700;font-size:13px">' + t('rpDiagEdit') + '</label><textarea id="rpDiagTx" rows="3" style="width:100%;margin-top:4px">' + esc(diagTxt) + '</textarea><button class="btn sec small" id="rpDiagReset" type="button" style="margin-top:6px">' + t('rpDiagReset') + '</button></div><div class="noprint rl-tog" style="margin-top:12px"><div class="note">' + t('repToggles') + '</div>' + ['project', 'kn', 'kgcm2', 'avgs', 'eval', 'diag', 'sig'].map(k => '<label class="rl-opt"><input type="checkbox" data-rlk="' + k + '"' + ((S.repHide || {})[k] ? '' : ' checked') + '>' + t('rt_' + k) + '</label>').join('') + '</div><div class="row-actions noprint" style="margin-top:14px"><button class="btn" id="rpPdf">' + t('pdfBtn') + '</button><button class="btn sec" id="rpPrint">' + t('print') + '</button><button class="btn sec" id="rpShare">' + t('share') + '</button><button class="btn sec" id="rpClose">' + t('close') + '</button></div>');
   const applyRl = () => { const h = S.repHide || {}; $$('[data-rl]', box).forEach(el => { el.style.display = h[el.dataset.rl] ? 'none' : ''; }); };
   $$('[data-rlk]', box).forEach(cb => cb.onchange = () => { S.repHide = Object.assign({}, S.repHide, { [cb.dataset.rlk]: !cb.checked }); saveSettings(); applyRl(); });
   applyRl();
@@ -1288,8 +1288,8 @@ async function reportView(set, mix, specs, ev, diags) {
       const h = S.repHide || {};
       const rtl = S.lang !== 'en';
       let logo = null;
-      if (S.logo) {
-        logo = await new Promise(res => { const im = new Image(); im.onload = () => res({ dataUrl: S.logo, w: im.naturalWidth || 1, h: im.naturalHeight || 1 }); im.onerror = () => res(null); im.src = S.logo; });
+      if (repLogo()) {
+        logo = await new Promise(res => { const im = new Image(); im.onload = () => res({ dataUrl: repLogo(), w: im.naturalWidth || 1, h: im.naturalHeight || 1 }); im.onerror = () => res(null); im.src = repLogo(); });
       }
       const num = (v, dp) => (v != null ? fmtNum(v, dp) : '-');
       const rowsD = specs.map(sp => [specCode(set, sp), String(sp.age_days),
@@ -1309,14 +1309,9 @@ async function reportView(set, mix, specs, ev, diags) {
       if (set.slump_mm != null || set.temp_c != null || set.pour_time) {
         info.push([t('slumpMm'), set.slump_mm != null ? fmtNum(set.slump_mm, 0) : '-', t('tempC'), set.temp_c != null ? fmtNum(set.temp_c, 1) : '-']);
       }
-      if (!h.mix && mix) {
-        if (mix.cement_kg) info.push([t('cement'), String(mix.cement_kg), 'w/c', String(mix.wc || '-')]);
-        if (mix.gravel1_kg != null || mix.gravel2_kg != null) info.push([t('gravel1'), String(mix.gravel1_kg ?? '-'), t('gravel2'), String(mix.gravel2_kg ?? '-')]);
-        else if (mix.gravel_kg != null) info.push([t('gravel'), String(mix.gravel_kg), '', '']);
-      }
       const data = {
         rtl, L: { set: t('rpSet'), date: t('rpDate'), page: t('rpPage'), secInfo: t('rpSecInfo'), secRes: t('rpSecRes'), secAvg: t('rpSecAvg'), secEval: t('evalTitle'), secDiag: t('diagnosis'), code: t('label'), age: t('rpAgeDay'), kn: t('rpKn'), pct: t('rpPct') },
-        title: t('rpTitle'), setLabel: set.label, date: todayStr(), info, rows: rowsD, showKn: !h.kn, showKg: !h.kgcm2,
+        title: t('rpTitle'), company: repCompany(), setLabel: set.label, date: todayStr(), info, rows: rowsD, showKn: !h.kn, showKg: !h.kgcm2,
         avgs: avgsD, showAvgs: !h.avgs, showPct: true,
         limits: limCells ? { cells: limCells, note: limNote } : null,
         evalLine: belowLine ? { text: belowLine, fail: true } : null, showEval: !h.eval,
@@ -1736,9 +1731,10 @@ async function renderMore(main) {
     + '<div><label>' + t('brandSubT') + '</label><input id="stBrandSub" value="' + esc(S.brandSub) + '"></div></div>'
     + '<label>' + t('accentT') + '</label><input id="stAccent" type="color" value="' + esc(S.accent) + '" style="padding:4px;height:52px">'
     + '<h3>' + t('logoTitle') + '</h3><div class="msg info">' + t('logoNote') + '</div>'
-    + (S.logo ? '<div style="text-align:center;background:#fff;border-radius:12px;padding:10px;margin-bottom:8px"><img src="' + S.logo + '" style="max-height:72px;max-width:100%"></div>' : '')
+    + '<label>' + t('companyT') + '</label><input id="stCompany" value="' + esc(repCompany()) + '">'
+    + (repLogo() ? '<div style="text-align:center;background:#fff;border-radius:12px;padding:10px;margin:8px 0"><img src="' + repLogo() + '" style="max-height:72px;max-width:100%"></div>' : '')
     + '<div class="row-actions"><button class="btn sec small" id="logoBtn">' + t('logoUpload') + '</button>'
-    + (S.logo ? '<button class="btn danger small" id="logoClear">' + t('logoClear') + '</button>' : '')
+    + (repLogo() ? '<button class="btn danger small" id="logoClear">' + t('logoClear') + '</button>' : '')
     + '<input type="file" id="logoFile" accept="image/png,image/jpeg" style="display:none"></div>'
     + '<h3>' + t('ecpTitle') + ' <span class="badge warn">' + t('unverified') + '</span></h3><div class="msg warn">' + t('ecpNote') + '</div>'
     + '<div class="row-actions"><button class="btn sec small" id="c88Btn">' + t('c88Apply') + '</button></div>'
@@ -1860,14 +1856,14 @@ async function renderMore(main) {
       const cv = document.createElement('canvas');
       cv.width = Math.round(img.width * sc); cv.height = Math.round(img.height * sc);
       cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
-      S.logo = cv.toDataURL('image/png');
+      S.logo = cv.toDataURL('image/png'); delete S.logoOff;
       saveSettings(); toast(t('logoSaved')); render();
       URL.revokeObjectURL(img.src);
     };
     img.onerror = () => { toast(t('logoBad')); URL.revokeObjectURL(img.src); };
     img.src = URL.createObjectURL(f);
   };
-  const lc = $('#logoClear'); if (lc) lc.onclick = () => { delete S.logo; saveSettings(); render(); };
+  const lc = $('#logoClear'); if (lc) lc.onclick = () => { delete S.logo; S.logoOff = true; saveSettings(); render(); };
   $('#stVerifBtn').onclick = () => {
     if (S.verification === 'verified') { confirmDlg(t('unverifyQ')).then(ok => { if (ok) { S.verification = 'unverified'; delete S.verificationAt; delete S.verificationNote; saveSettings(); render(); } }); return; }
     const vb = openModal('<h3>' + t('verifyBtn') + '</h3><div class="msg warn">' + t('verifyGateMsg') + '</div>'
@@ -1884,7 +1880,7 @@ async function renderMore(main) {
   $('#stSave').onclick = () => {
     S.lang = $('#stLang').value; S.theme = $('#stTheme').value;
     S.strengthUnit = $('#stSU').value; S.loadUnit = $('#stLU').value;
-    S.brandTitle = $('#stBrand').value.trim() || 'MixOra Go'; S.brandSub = $('#stBrandSub').value.trim();
+    S.brandTitle = $('#stBrand').value.trim() || 'MixOra Go'; S.brandSub = $('#stBrandSub').value.trim(); S.company = $('#stCompany').value.trim();
     S.accent = $('#stAccent').value || '#4f46e5';
     const ecpIn = { singleTestMinRatio: parseNumStrict($('#ecS').value), movingAvgCount: parseNumStrict($('#ecC').value), movingAvgMinRatio: parseNumStrict($('#ecM').value), outlierRatio: parseNumStrict($('#ecO').value), minSpecimens: parseNumStrict($('#ecN').value) };
     const m3r = parseNumStrict($('#ecM3').value);
@@ -2265,7 +2261,7 @@ function showConflicts(conflicts, stats) {
 }
 
 // ---------- app version + update flow ----------
-const APP_VERSION = 'v2.3.5';
+const APP_VERSION = 'v2.3.6';
 function showUpdateBanner() {
   if (document.getElementById('updBar')) return;
   const ar = S.lang !== 'en', d = document.createElement('div');
