@@ -301,7 +301,7 @@ function v21PdfBuild(JsPDF, d) {
   }
   if (y + 30 > BOT - 3) newPage();
   const sy = BOT - 10, sw = 52, gap = (R - L - sw * 3) / 2;
-  d.sig.forEach((s, i) => { const x = rtl ? R - sw - i * (sw + gap) : L + i * (sw + gap); pdf.setDrawColor(51, 51, 51); pdf.setLineWidth(0.3); pdf.line(x, sy - 8, x + sw, sy - 8); txt(s, x + sw / 2, sy - 2.5, { size: 9.5, bold: true, color: NAVY, align: 'center', dir }); });
+  d.sig.forEach((s, i) => { const x = rtl ? R - sw - i * (sw + gap) : L + i * (sw + gap); pdf.setDrawColor(51, 51, 51); pdf.setLineWidth(0.3); pdf.line(x, sy - 8, x + sw, sy - 8); if (d.sigImg && i === d.sigSlot) { const q = d.sigImg, ih = Math.min(15, sw * 0.84 * q.h / q.w), iw = ih * q.w / q.h; try { pdf.saveGraphicsState(); pdf.setGState(new pdf.GState({ opacity: 0.94 })); pdf.addImage(q.dataUrl, 'PNG', x + (sw - iw) / 2, sy - 8 - ih + 1.1, iw, ih); pdf.restoreGraphicsState(); } catch (e) {} } txt(s, x + sw / 2, sy - 2.5, { size: 9.5, bold: true, color: NAVY, align: 'center', dir }); });
   const n = pdf.getNumberOfPages();
   for (let p = 1; p <= n; p++) { pdf.setPage(p); pdf.setDrawColor(207, 214, 224); pdf.setLineWidth(0.2); pdf.line(L, BOT, R, BOT); txt('MixOra Go', rtl ? L : R, BOT + 5, { size: 8, color: [119, 119, 119], align: rtl ? 'left' : 'right', dir: 'ltr' }); txt(d.L.page + ' ' + p + ' / ' + n, anchor, BOT + 5, { size: 8, color: [119, 119, 119], align: al, dir }); }
   return pdf;
@@ -337,13 +337,14 @@ async function renderMonthly(main) {
     + '<h3>' + t('mrPreview') + '</h3><div class="kpis">' + kpi(m.rows.length, t('mrSets')) + kpi(m.tested, t('mrTested')) + kpi(m.fails, t('mrFail')) + kpi(m.avg28 != null ? fmtStrength(m.avg28) : '-', t('mrAvg28') + ' ' + strengthUnitLabel()) + '</div>'
     + (m.rows.length ? '' : '<div class="empty">' + t('mrNoSets') + '</div>')
     + '<div class="msg warn">' + verifNote() + '</div>'
-    + '<div class="row-actions noprint"><button class="btn" id="mrGen"' + (m.rows.length ? '' : ' disabled') + '>' + t('mrGen') + '</button></div></div>';
+    + '<div class="row-actions noprint"><button class="btn" id="mrGen"' + (m.rows.length ? '' : ' disabled') + '>' + t('mrGen') + '</button><button class="btn sec" id="mrWa"' + (m.rows.length ? '' : ' disabled') + '>' + t('waBtn') + '</button></div></div>';
   main.innerHTML = html; xbackBind('tools');
   $('#mrMonth').onchange = e => { if (e.target.value) { V21M.month = e.target.value; renderMonthly(main); } };
   $('#mrProj').onchange = e => { V21M.proj = e.target.value; renderMonthly(main); };
-  $('#mrGen').onclick = () => v21MonthlyPdf(m);
+  $('#mrGen').onclick = () => v21MonthlyPdf(m, 'save');
+  $('#mrWa').onclick = () => v21MonthlyPdf(m, 'wa');
 }
-async function v21MonthlyPdf(m) {
+async function v21MonthlyPdf(m, mode) {
   if (!(window.jspdf && window.jspdf.jsPDF) || !window.MxPdf || !window.MXFONTS) { toast(t('pdfFail')); return; }
   toast(t('pdfWait'));
   try {
@@ -383,10 +384,10 @@ async function v21MonthlyPdf(m) {
       setHead: [t('mrColDate'), t('mrColSet'), t('mrColMix'), t('mrColAvg7'), t('mrColAvg28'), t('mrColPct'), t('mrColSlump'), t('mrColTemp'), t('mrColStat')],
       setW: [18, 34, 22, 15, 15, 20, 12, 12, 32],
       setRows: rowsD, setFail: seq.map(x => x.ev.status === 'fail'), statCol: 8,
-      diagItems, sig: [t('rpSigQC'), t('rpSigLab'), t('rpSigPM')]
+      diagItems, sig: [t('rpSigQC'), t('rpSigLab'), t('rpSigPM')], sigImg: await loadSigImg(), sigSlot: sigSlotIdx()
     };
     const pdf = v21PdfBuild(window.jspdf.jsPDF, data);
-    pdf.save('MixOra-' + V21M.month + (V21M.proj === '__all' ? '' : '-' + V21M.proj.replace(/[^\w\u0600-\u06FF-]+/g, '_')) + '.pdf');
+    await deliverPdf(pdf, 'MixOra-' + V21M.month + (V21M.proj === '__all' ? '' : '-' + V21M.proj.replace(/[^\w\u0600-\u06FF-]+/g, '_')) + '.pdf', S.brandTitle + ' - ' + t('mrTitle') + ' ' + V21M.month, mode);
   } catch (e) { console.error(e); toast(t('mrPdfFail')); }
 }
 EXTRA_VIEWS.monthly = renderMonthly;
