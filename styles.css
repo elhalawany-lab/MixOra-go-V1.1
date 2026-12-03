@@ -93,6 +93,7 @@ bdi{unicode-bidi:isolate}
 .report-doc th,.report-doc td{border:1px solid #b9c2cf;color:#111;padding:5px 8px}
 .report-doc th{background:#eaf0f8;color:#12263f}
 .report-doc .rep-res thead th{background:#1b4f9c;color:#fff;border-color:#1b4f9c}
+.report-doc .rep-res th,.report-doc .rep-res td,.report-doc .rep-avg th,.report-doc .rep-avg td{padding:4px 2px;font-size:11px}.report-doc .rep-res td:first-child{font-size:10.5px}
 .rep-head{direction:ltr;display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:2.5px solid #1b4f9c;padding-bottom:10px;margin-bottom:6px}
 .rep-tt{text-align:start;direction:inherit}
 html[dir=rtl] .rep-tt{direction:rtl;text-align:right}
