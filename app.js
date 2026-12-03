@@ -22,6 +22,61 @@ const SET_DEFAULTS = {
 // ---------- settings (localStorage) ----------
 let S = loadSettings();
 function repLogo() { return S.logo || (S.logoOff ? null : (window.MX_LOGO_DEFAULT || null)); }
+function sigSlotIdx() { return S.sigSlot != null ? S.sigSlot : 0; }
+function loadSigImg() {
+  return new Promise(res => { if (!S.sig) return res(null); const im = new Image(); im.onload = () => res({ dataUrl: S.sig, w: im.naturalWidth || 1, h: im.naturalHeight || 1 }); im.onerror = () => res(null); im.src = S.sig; });
+}
+// turn a photo/scan of a signature into ink-only transparent PNG (local paper shading removed, anti-aliased edges kept)
+function processSignature(img) {
+  const MAXW = 760, sc = Math.min(1, MAXW / img.width), w = Math.max(8, Math.round(img.width * sc)), h = Math.max(8, Math.round(img.height * sc));
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+  const cx = cv.getContext('2d', { willReadFrequently: true }); cx.fillStyle = '#fff'; cx.fillRect(0, 0, w, h); cx.drawImage(img, 0, 0, w, h);
+  const id = cx.getImageData(0, 0, w, h), px = id.data, N = w * h, lum = new Float32Array(N);
+  for (let i = 0; i < N; i++) lum[i] = 0.299 * px[i * 4] + 0.587 * px[i * 4 + 1] + 0.114 * px[i * 4 + 2];
+  const B = Math.max(10, Math.round(Math.max(w, h) / 22)), gx = Math.ceil(w / B), gy = Math.ceil(h / B), grid = new Float32Array(gx * gy);
+  for (let by = 0; by < gy; by++) for (let bx = 0; bx < gx; bx++) {
+    const vals = []; for (let y = by * B; y < Math.min(h, (by + 1) * B); y += 2) for (let x = bx * B; x < Math.min(w, (bx + 1) * B); x += 2) vals.push(lum[y * w + x]);
+    vals.sort((p, q) => p - q); grid[by * gx + bx] = vals[Math.floor(vals.length * 0.9)] || 255;
+  }
+  const bgAt = (x, y) => { const fx = Math.min(gx - 1, Math.max(0, x / B - 0.5)), fy = Math.min(gy - 1, Math.max(0, y / B - 0.5)), x0 = Math.floor(fx), y0 = Math.floor(fy), x1 = Math.min(gx - 1, x0 + 1), y1 = Math.min(gy - 1, y0 + 1), tx = fx - x0, ty = fy - y0;
+    return (grid[y0 * gx + x0] * (1 - tx) + grid[y0 * gx + x1] * tx) * (1 - ty) + (grid[y1 * gx + x0] * (1 - tx) + grid[y1 * gx + x1] * tx) * ty; };
+  const d = new Float32Array(N);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const bg = Math.max(60, bgAt(x, y)); d[y * w + x] = Math.max(0, Math.min(1, (bg - lum[y * w + x]) / bg)); }
+  const sorted = Float32Array.from(d).sort(), med = sorted[Math.floor(N * 0.5)], dInk = sorted[Math.floor(N * 0.995)];
+  if (dInk < 0.18) return null;
+  const lo = Math.max(0.06, med * 2 + 0.03), hi = Math.max(lo + 0.08, dInk * 0.8);
+  let rs = 0, gs = 0, bs = 0, cn = 0;
+  for (let i = 0; i < N; i++) if (d[i] >= dInk * 0.85) { rs += px[i * 4]; gs += px[i * 4 + 1]; bs += px[i * 4 + 2]; cn++; }
+  let ir = rs / cn, ig = gs / cn, ib = bs / cn; const il = 0.299 * ir + 0.587 * ig + 0.114 * ib;
+  if (il > 90) { const k = 90 / il; ir *= k; ig *= k; ib *= k; }
+  ir = Math.round(ir * 0.9); ig = Math.round(ig * 0.9); ib = Math.round(ib * 0.9);
+  let minX = w, minY = h, maxX = 0, maxY = 0; const al = new Uint8Array(N);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    let v = (d[y * w + x] - lo) / (hi - lo); v = v < 0 ? 0 : v > 1 ? 1 : v; v = v * v * (3 - 2 * v);
+    al[y * w + x] = Math.round(v * 255);
+    if (v > 0.35) { if (x < minX) minX = x; if (x > maxX) maxX = x; if (y < minY) minY = y; if (y > maxY) maxY = y; }
+  }
+  if (maxX <= minX || maxY <= minY) return null;
+  const padX = Math.round((maxX - minX) * 0.03) + 2, padY = Math.round((maxY - minY) * 0.06) + 2;
+  minX = Math.max(0, minX - padX); minY = Math.max(0, minY - padY); maxX = Math.min(w - 1, maxX + padX); maxY = Math.min(h - 1, maxY + padY);
+  const cw = maxX - minX + 1, ch = maxY - minY + 1, out = document.createElement('canvas'); out.width = cw; out.height = ch;
+  const ox = out.getContext('2d'), od = ox.createImageData(cw, ch);
+  for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) { const o = (y * cw + x) * 4; od.data[o] = ir; od.data[o + 1] = ig; od.data[o + 2] = ib; od.data[o + 3] = al[(y + minY) * w + x + minX]; }
+  ox.putImageData(od, 0, 0);
+  const fin = Math.min(1, 520 / cw), f2 = document.createElement('canvas'); f2.width = Math.max(1, Math.round(cw * fin)); f2.height = Math.max(1, Math.round(ch * fin));
+  const fx2 = f2.getContext('2d'); fx2.imageSmoothingQuality = 'high'; fx2.drawImage(out, 0, 0, f2.width, f2.height);
+  return f2.toDataURL('image/png');
+}
+async function deliverPdf(pdf, name, text, mode) {
+  if (mode !== 'wa') { pdf.save(name); return; }
+  const blob = pdf.output('blob'), file = new File([blob], name, { type: 'application/pdf' });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: name, text }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
+  }
+  pdf.save(name);
+  try { window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank'); } catch (e) {}
+  toast(t('waAttach'));
+}
 function repCompany() { return S.company != null ? S.company : (S.lang === 'en' ? 'Madkour Ready Mix' : 'شركة مدكور للخرسانة الجاهزة'); }
 function mergeSettings(raw) {
   raw = raw || {};
@@ -72,7 +127,7 @@ const STR = {
     dueBanner: 'مستحق للكسر', due7: 'كسر 7 أيام', due28: 'كسر 28 يوم', setsWord: 'عينة',
     schedTitle: 'جدول كسر المكعبات', schedNote: 'كل عينة لسه فيها مكعبات 7 أو 28 يوم ما اتكسرتش، مرتبة بتاريخ الاستحقاق. بيتحدث تلقائيًا لما تدخل نتيجة الكسر.', schedNone: 'مفيش مكعبات منتظرة الكسر', schedOver: 'متأخر', schedToday: 'النهارده', schedIn: 'بعد', schedLeft: 'متبقي',
     aboutVer: 'MixOra Go - نسخة الويب 2.0', brand: 'اسم التطبيق', brandSubT: 'السطر الفرعي', accentT: 'لون التمييز',
-    companyT: 'اسم الشركة في التقرير', logoTitle: 'شعار الشركة في التقرير', logoUpload: 'رفع الشعار', logoClear: 'إزالة الشعار', logoSaved: 'اتحفظ الشعار على الجهاز', logoBad: 'ملف صورة غير صالح',
+    companyT: 'اسم الشركة في التقرير', sigTitle: 'التوقيع في التقارير', sigNote: 'ارفع صورة توقيعك مرة واحدة (بقلم واضح على ورقة بيضاء). التطبيق بيشيل الخلفية ويحطه لوحده فوق خط التوقيع في كل تقرير. الصورة بتتحفظ على جهازك بس.', sigUpload: 'رفع التوقيع', sigClear: 'إزالة التوقيع', sigSlotT: 'مكان التوقيع في التقرير', sigSaved: 'اتحفظ التوقيع', sigBad: 'مش قادر أقرا التوقيع. جرب صورة أوضح بقلم غامق', waBtn: 'واتساب', waAttach: 'نزّلت الـPDF. ضيفه في محادثة واتساب', waText: 'تقرير',  logoTitle: 'شعار الشركة في التقرير', logoUpload: 'رفع الشعار', logoClear: 'إزالة الشعار', logoSaved: 'اتحفظ الشعار على الجهاز', logoBad: 'ملف صورة غير صالح',
     logoNote: 'الشعار بيتحفظ على جهازك بس ومش بيترفع لأي سيرفر، وبيظهر في ترويسة التقرير.',
     insufficient: 'بيانات غير كافية', minSpecimens: 'عدد مكعبات غير كافٍ', noGrade: 'الخلطة من غير درجة مستهدفة', cube: 'مكعب',
     badNumber: 'رقم غير واضح - اتأكد من المكتوب',
@@ -252,7 +307,7 @@ const STR = {
     dueBanner: 'Due for crushing', due7: '7-day break', due28: '28-day break', setsWord: 'set(s)',
     schedTitle: 'Crushing schedule', schedNote: 'Every set with uncrushed 7- or 28-day cubes, ordered by due date. Updates automatically when you enter a crushing result.', schedNone: 'No cubes waiting to be crushed', schedOver: 'Overdue', schedToday: 'Today', schedIn: 'in', schedLeft: 'left',
     aboutVer: 'MixOra Go - web v2.0', brand: 'App name', brandSubT: 'Subtitle', accentT: 'Accent color',
-    companyT: 'Company name in report', logoTitle: 'Company logo in report', logoUpload: 'Upload logo', logoClear: 'Remove logo', logoSaved: 'Logo saved on device', logoBad: 'Invalid image file',
+    companyT: 'Company name in report', sigTitle: 'Signature on reports', sigNote: 'Upload your signature once (dark pen on white paper). The app removes the background and places it on the signature line of every report. Stored on this device only.', sigUpload: 'Upload signature', sigClear: 'Remove signature', sigSlotT: 'Signature position on report', sigSaved: 'Signature saved', sigBad: 'Could not read the signature. Try a clearer photo with a dark pen', waBtn: 'WhatsApp', waAttach: 'PDF downloaded. Attach it in a WhatsApp chat', waText: 'Report',  logoTitle: 'Company logo in report', logoUpload: 'Upload logo', logoClear: 'Remove logo', logoSaved: 'Logo saved on device', logoBad: 'Invalid image file',
     logoNote: 'The logo is stored on your device only, never uploaded anywhere, and shows in the report header.',
     insufficient: 'Insufficient data', minSpecimens: 'Too few specimens', noGrade: 'Mix has no target grade', cube: 'cube',
     badNumber: 'Unclear number - check the entry',
@@ -1270,8 +1325,8 @@ async function reportView(set, mix, specs, ev, diags) {
     + '<div data-rl="avgs"><h3 class="rep-h">' + t('rpSecAvg') + '</h3><div class="tbl"><table class="rep-avg"><thead><tr><th class="n">' + t('rpAgeDay') + '</th><th class="n">MPa</th><th class="n" data-rl="kgcm2">kg/cm²</th><th class="n">' + t('rpPct') + '</th></tr></thead><tbody>' + avgs + '</tbody></table></div></div>'
     + '<div data-rl="eval"><h3 class="rep-h">' + t('evalTitle') + '</h3>' + limTbl + (belowLine ? '<div class="rep-fail">' + esc(belowLine) + '</div>' : '')
     + '</div><div data-rl="diag"><h3 class="rep-h">' + t('diagnosis') + '</h3><div class="rep-diag" id="rpDiagView">' + esc(diagTxt) + '</div></div>'
-    + '<div class="rep-sig" data-rl="sig"><div>' + esc(t('rpSigQC')) + '</div><div>' + esc(t('rpSigLab')) + '</div><div>' + esc(t('rpSigPM')) + '</div></div></div>'
-    + '<div class="noprint" style="margin-top:12px" data-diagbox><label for="rpDiagTx" style="font-weight:700;font-size:13px">' + t('rpDiagEdit') + '</label><textarea id="rpDiagTx" rows="3" style="width:100%;margin-top:4px">' + esc(diagTxt) + '</textarea><button class="btn sec small" id="rpDiagReset" type="button" style="margin-top:6px">' + t('rpDiagReset') + '</button></div><div class="noprint rl-tog" style="margin-top:12px"><div class="note">' + t('repToggles') + '</div>' + ['project', 'kn', 'kgcm2', 'avgs', 'eval', 'diag', 'sig'].map(k => '<label class="rl-opt"><input type="checkbox" data-rlk="' + k + '"' + ((S.repHide || {})[k] ? '' : ' checked') + '>' + t('rt_' + k) + '</label>').join('') + '</div><div class="row-actions noprint" style="margin-top:14px"><button class="btn" id="rpPdf">' + t('pdfBtn') + '</button><button class="btn sec" id="rpPrint">' + t('print') + '</button><button class="btn sec" id="rpShare">' + t('share') + '</button><button class="btn sec" id="rpClose">' + t('close') + '</button></div>');
+    + '<div class="rep-sig' + (S.sig ? ' has-sig' : '') + '" data-rl="sig">' + [t('rpSigQC'), t('rpSigLab'), t('rpSigPM')].map((lb, i) => '<div>' + (S.sig && i === sigSlotIdx() ? '<img class="rep-sigimg" src="' + S.sig + '" alt="">' : '') + esc(lb) + '</div>').join('') + '</div></div>'
+    + '<div class="noprint" style="margin-top:12px" data-diagbox><label for="rpDiagTx" style="font-weight:700;font-size:13px">' + t('rpDiagEdit') + '</label><textarea id="rpDiagTx" rows="3" style="width:100%;margin-top:4px">' + esc(diagTxt) + '</textarea><button class="btn sec small" id="rpDiagReset" type="button" style="margin-top:6px">' + t('rpDiagReset') + '</button></div><div class="noprint rl-tog" style="margin-top:12px"><div class="note">' + t('repToggles') + '</div>' + ['project', 'kn', 'kgcm2', 'avgs', 'eval', 'diag', 'sig'].map(k => '<label class="rl-opt"><input type="checkbox" data-rlk="' + k + '"' + ((S.repHide || {})[k] ? '' : ' checked') + '>' + t('rt_' + k) + '</label>').join('') + '</div><div class="row-actions noprint" style="margin-top:14px"><button class="btn" id="rpPdf">' + t('pdfBtn') + '</button><button class="btn sec" id="rpPrint">' + t('print') + '</button><button class="btn sec" id="rpWa">' + t('waBtn') + '</button><button class="btn sec" id="rpShare">' + t('share') + '</button><button class="btn sec" id="rpClose">' + t('close') + '</button></div>');
   const applyRl = () => { const h = S.repHide || {}; $$('[data-rl]', box).forEach(el => { el.style.display = h[el.dataset.rl] ? 'none' : ''; }); };
   $$('[data-rlk]', box).forEach(cb => cb.onchange = () => { S.repHide = Object.assign({}, S.repHide, { [cb.dataset.rlk]: !cb.checked }); saveSettings(); applyRl(); });
   applyRl();
@@ -1282,7 +1337,7 @@ async function reportView(set, mix, specs, ev, diags) {
   diagTx.oninput = syncDiag;
   $('#rpDiagReset', box).onclick = () => { diagTx.value = diagTxt; syncDiag(); };
   $('#rpPrint', box).onclick = () => window.print();
-  $('#rpPdf', box).onclick = async () => {
+  const makePdf = async (mode) => {
     if (!(window.jspdf && window.jspdf.jsPDF) || !window.MxPdf || !window.MXFONTS) { toast(t('pdfFail')); return; }
     toast(t('pdfWait'));
     try {
@@ -1316,12 +1371,14 @@ async function reportView(set, mix, specs, ev, diags) {
         avgs: avgsD, showAvgs: !h.avgs, showPct: true,
         limits: limCells ? { cells: limCells, note: limNote } : null,
         evalLine: belowLine ? { text: belowLine, fail: true } : null, showEval: !h.eval,
-        diag: diagCur, showDiag: !h.diag, showSig: !h.sig, sig: [t('rpSigQC'), t('rpSigLab'), t('rpSigPM')], logo
+        diag: diagCur, showDiag: !h.diag, showSig: !h.sig, sig: [t('rpSigQC'), t('rpSigLab'), t('rpSigPM')], sigImg: await loadSigImg(), sigSlot: sigSlotIdx(), logo
       };
       const pdf = window.MxPdf.build(window.jspdf.jsPDF, data);
-      pdf.save((set.label || 'report') + '.pdf');
+      await deliverPdf(pdf, (set.label || 'report').replace(/[\\/:*?"<>|]+/g, '_') + '.pdf', summary, mode);
     } catch (e) { console.error(e); toast(t('pdfFail')); }
   };
+  $('#rpPdf', box).onclick = () => makePdf('save');
+  $('#rpWa', box).onclick = () => makePdf('wa');
   const summary = S.brandTitle + ' - ' + set.label + ' (' + set.date + ')\n' + (mix ? mix.name + ' ' : '') + evalTxt;
   $('#rpShare', box).onclick = async () => {
     if (navigator.share) { try { await navigator.share({ title: set.label, text: summary }); } catch (e) {} }
@@ -1737,6 +1794,12 @@ async function renderMore(main) {
     + '<div class="row-actions"><button class="btn sec small" id="logoBtn">' + t('logoUpload') + '</button>'
     + (repLogo() ? '<button class="btn danger small" id="logoClear">' + t('logoClear') + '</button>' : '')
     + '<input type="file" id="logoFile" accept="image/png,image/jpeg" style="display:none"></div>'
+    + '<h3>' + t('sigTitle') + '</h3><div class="msg info">' + t('sigNote') + '</div>'
+    + (S.sig ? '<div style="text-align:center;background:#fff;border-radius:12px;padding:10px;margin:8px 0"><img src="' + S.sig + '" style="max-height:72px;max-width:100%;mix-blend-mode:multiply"></div>' : '')
+    + '<div class="row-actions"><button class="btn sec small" id="sigBtn">' + t('sigUpload') + '</button>'
+    + (S.sig ? '<button class="btn danger small" id="sigClear">' + t('sigClear') + '</button>' : '')
+    + '<input type="file" id="sigFile" accept="image/*" style="display:none"></div>'
+    + '<label>' + t('sigSlotT') + '</label><select id="sigSlot">' + [t('rpSigQC'), t('rpSigLab'), t('rpSigPM')].map((lb, i) => '<option value="' + i + '"' + (i === sigSlotIdx() ? ' selected' : '') + '>' + esc(lb) + '</option>').join('') + '</select>'
     + '<h3>' + t('ecpTitle') + ' <span class="badge warn">' + t('unverified') + '</span></h3><div class="msg warn">' + t('ecpNote') + '</div>'
     + '<div class="row-actions"><button class="btn sec small" id="c88Btn">' + t('c88Apply') + '</button></div>'
     + (S.clauseRef ? '<div class="note">' + t('c88Ref') + ': ' + bdiLtr(S.clauseRef) + '</div>' : '')
@@ -1864,6 +1927,16 @@ async function renderMore(main) {
     img.onerror = () => { toast(t('logoBad')); URL.revokeObjectURL(img.src); };
     img.src = URL.createObjectURL(f);
   };
+  $('#sigBtn').onclick = () => $('#sigFile').click();
+  $('#sigFile').onchange = e => {
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    const img = new Image();
+    img.onload = () => { let url = null; try { url = processSignature(img); } catch (er) { console.error(er); } URL.revokeObjectURL(img.src); if (!url) { toast(t('sigBad')); return; } S.sig = url; saveSettings(); toast(t('sigSaved')); render(); };
+    img.onerror = () => { toast(t('sigBad')); URL.revokeObjectURL(img.src); };
+    img.src = URL.createObjectURL(f);
+  };
+  const sc2 = $('#sigClear'); if (sc2) sc2.onclick = () => { delete S.sig; saveSettings(); render(); };
+  $('#sigSlot').onchange = e => { S.sigSlot = +e.target.value; saveSettings(); };
   const lc = $('#logoClear'); if (lc) lc.onclick = () => { delete S.logo; S.logoOff = true; saveSettings(); render(); };
   $('#stVerifBtn').onclick = () => {
     if (S.verification === 'verified') { confirmDlg(t('unverifyQ')).then(ok => { if (ok) { S.verification = 'unverified'; delete S.verificationAt; delete S.verificationNote; saveSettings(); render(); } }); return; }
@@ -2262,7 +2335,7 @@ function showConflicts(conflicts, stats) {
 }
 
 // ---------- app version + update flow ----------
-const APP_VERSION = 'v2.3.7';
+const APP_VERSION = 'v2.4.0';
 function showUpdateBanner() {
   if (document.getElementById('updBar')) return;
   const ar = S.lang !== 'en', d = document.createElement('div');
