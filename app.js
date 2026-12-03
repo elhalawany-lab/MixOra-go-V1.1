@@ -11,7 +11,7 @@ const LOCAL_TABLES = ['ncrs', 'equipment', 'receiving', 'pours', 'plants', 'mois
 const ECP_DEFAULTS = { singleTestMinRatio: 0.90, movingAvgCount: 3, movingAvgMinRatio: 0.95, outlierRatio: 0.85, minSpecimens: 2 };
 const SET_DEFAULTS = {
   lang: 'ar', theme: 'auto', strengthUnit: 'kgcm2', loadUnit: 'ton',
-  brandTitle: 'MixOra Go', brandSub: 'QC', accent: '#4f46e5', accent2: '#06b6d4',
+  brandTitle: 'MixOra CMD', brandSub: 'QC', accent: '#4f46e5', accent2: '#06b6d4',
   cubesPerSet: 6, m3PerSet: 80, ecp: ECP_DEFAULTS, lastSyncAt: 0, verification: 'unverified',
   unitsSet: false, backupDays: 0, lastBackupAt: 0, notifOn: false, lastNotifDay: '', ecpUserSet: false, mixerM3: 0.5, sieveBalanceLimit: null,
   matSG: { cement: 3.15, sand: 2.65, g1: 2.68, g2: 2.68, admix: 1.1 }, matSGEst: true,
@@ -88,7 +88,7 @@ function mergeSettings(raw) {
 }
 function loadSettings() {
   try { const raw = JSON.parse(localStorage.getItem('mixora-go-settings') || '{}');
-    const merged = mergeSettings(raw);
+    const merged = mergeSettings(raw); if (merged.brandTitle === 'MixOra Go') merged.brandTitle = 'MixOra CMD'; // display-only: saved value untouched until user saves
     // installs from before the units gate already had units chosen - grandfather them as set
     if (raw.unitsSet == null && (raw.strengthUnit != null || raw.loadUnit != null)) merged.unitsSet = true;
     return merged;
@@ -126,7 +126,7 @@ const STR = {
     ntTitle: 'التنبيهات', ntNote: 'تنبيه محلي بيظهر لما تفتح التطبيق أو يكون شغال في الخلفية. تنبيه مجدول والتطبيق مقفول أو أوفلاين مش مضمون في تطبيقات الويب (مفيش سيرفر إشعارات ومتصفحات كتير مش بتدعم الجدولة المحلية). لذلك قائمة المستحق بتظهر دايمًا أول الشاشة.', ntEnable: 'تفعيل التنبيهات', ntDisable: 'إيقاف التنبيهات', ntOn: 'التنبيهات مفعّلة', ntDenied: 'المتصفح رفض الإذن. غيّره من إعدادات الموقع', ntUnsupported: 'المتصفح ده لا يدعم التنبيهات', ntDueBody: 'مكعبات مستحقة للكسر', ntBackupBody: 'حان وقت النسخة الاحتياطية',
     dueBanner: 'مستحق للكسر', due7: 'كسر 7 أيام', due28: 'كسر 28 يوم', setsWord: 'عينة',
     schedTitle: 'جدول كسر المكعبات', schedNote: 'كل عينة لسه فيها مكعبات 7 أو 28 يوم ما اتكسرتش، مرتبة بتاريخ الاستحقاق. بيتحدث تلقائيًا لما تدخل نتيجة الكسر.', schedNone: 'مفيش مكعبات منتظرة الكسر', schedOver: 'متأخر', schedToday: 'النهارده', schedIn: 'بعد', schedLeft: 'متبقي',
-    aboutVer: 'MixOra Go - نسخة الويب 2.0', brand: 'اسم التطبيق', brandSubT: 'السطر الفرعي', accentT: 'لون التمييز',
+    aboutVer: 'MixOra CMD - نسخة الويب 2.0', brand: 'اسم التطبيق', brandSubT: 'السطر الفرعي', accentT: 'لون التمييز',
     companyT: 'اسم الشركة في التقرير', sigTitle: 'التوقيع في التقارير', sigNote: 'ارفع صورة توقيعك مرة واحدة (بقلم واضح على ورقة بيضاء). التطبيق بيشيل الخلفية ويحطه لوحده فوق خط التوقيع في كل تقرير. الصورة بتتحفظ على جهازك بس.', sigUpload: 'رفع التوقيع', sigClear: 'إزالة التوقيع', sigSlotT: 'مكان التوقيع في التقرير', sigSaved: 'اتحفظ التوقيع', sigBad: 'مش قادر أقرا التوقيع. جرب صورة أوضح بقلم غامق', waBtn: 'واتساب', waAttach: 'نزّلت الـPDF. ضيفه في محادثة واتساب', waText: 'تقرير',  logoTitle: 'شعار الشركة في التقرير', logoUpload: 'رفع الشعار', logoClear: 'إزالة الشعار', logoSaved: 'اتحفظ الشعار على الجهاز', logoBad: 'ملف صورة غير صالح',
     logoNote: 'الشعار بيتحفظ على جهازك بس ومش بيترفع لأي سيرفر، وبيظهر في ترويسة التقرير.',
     insufficient: 'بيانات غير كافية', minSpecimens: 'عدد مكعبات غير كافٍ', noGrade: 'الخلطة من غير درجة مستهدفة', cube: 'مكعب',
@@ -306,7 +306,7 @@ const STR = {
     ntTitle: 'Notifications', ntNote: 'Local alerts appear when you open the app or while it is running in the background. Scheduled alerts while the app is closed or offline are not reliable for web apps (no push server, and many browsers lack local scheduling). So the due list always shows at the top of Home.', ntEnable: 'Enable notifications', ntDisable: 'Turn off notifications', ntOn: 'Notifications on', ntDenied: 'Browser denied permission. Change it in site settings', ntUnsupported: 'This browser does not support notifications', ntDueBody: 'cube sets due for crushing', ntBackupBody: 'Backup is due',
     dueBanner: 'Due for crushing', due7: '7-day break', due28: '28-day break', setsWord: 'set(s)',
     schedTitle: 'Crushing schedule', schedNote: 'Every set with uncrushed 7- or 28-day cubes, ordered by due date. Updates automatically when you enter a crushing result.', schedNone: 'No cubes waiting to be crushed', schedOver: 'Overdue', schedToday: 'Today', schedIn: 'in', schedLeft: 'left',
-    aboutVer: 'MixOra Go - web v2.0', brand: 'App name', brandSubT: 'Subtitle', accentT: 'Accent color',
+    aboutVer: 'MixOra CMD - web v2.0', brand: 'App name', brandSubT: 'Subtitle', accentT: 'Accent color',
     companyT: 'Company name in report', sigTitle: 'Signature on reports', sigNote: 'Upload your signature once (dark pen on white paper). The app removes the background and places it on the signature line of every report. Stored on this device only.', sigUpload: 'Upload signature', sigClear: 'Remove signature', sigSlotT: 'Signature position on report', sigSaved: 'Signature saved', sigBad: 'Could not read the signature. Try a clearer photo with a dark pen', waBtn: 'WhatsApp', waAttach: 'PDF downloaded. Attach it in a WhatsApp chat', waText: 'Report',  logoTitle: 'Company logo in report', logoUpload: 'Upload logo', logoClear: 'Remove logo', logoSaved: 'Logo saved on device', logoBad: 'Invalid image file',
     logoNote: 'The logo is stored on your device only, never uploaded anywhere, and shows in the report header.',
     insufficient: 'Insufficient data', minSpecimens: 'Too few specimens', noGrade: 'Mix has no target grade', cube: 'cube',
@@ -1823,7 +1823,7 @@ async function renderMore(main) {
     + '<div class="row-actions"><button class="btn" id="stSave">' + t('save') + '</button></div>'
     + '<div class="note" style="margin-top:12px">' + t('aboutVer') + '</div></div>';
   let swCache = '-'; try { swCache = (await caches.keys()).filter(x => /^mixora-go-/.test(x)).join(', ') || '-'; } catch (e) {}
-  html += '<div class="card"><div class="note" id="appVer" dir="ltr" style="text-align:center;direction:ltr">MixOra Go ' + esc(APP_VERSION) + ' · cache ' + esc(swCache) + '</div></div>';
+  html += '<div class="card"><div class="note" id="appVer" dir="ltr" style="text-align:center;direction:ltr">MixOra CMD ' + esc(APP_VERSION) + ' · cache ' + esc(swCache) + '</div></div>';
   main.innerHTML = html;
   drawKpiChart($('#kpiChart'), k.perMix);
   $('#syExport').onclick = syncExport;
@@ -1954,7 +1954,7 @@ async function renderMore(main) {
   $('#stSave').onclick = () => {
     S.lang = $('#stLang').value; S.theme = $('#stTheme').value;
     S.strengthUnit = $('#stSU').value; S.loadUnit = $('#stLU').value;
-    S.brandTitle = $('#stBrand').value.trim() || 'MixOra Go'; S.brandSub = $('#stBrandSub').value.trim(); S.company = $('#stCompany').value.trim();
+    S.brandTitle = $('#stBrand').value.trim() || 'MixOra CMD'; S.brandSub = $('#stBrandSub').value.trim(); S.company = $('#stCompany').value.trim();
     S.accent = $('#stAccent').value || '#4f46e5';
     const ecpIn = { singleTestMinRatio: parseNumStrict($('#ecS').value), movingAvgCount: parseNumStrict($('#ecC').value), movingAvgMinRatio: parseNumStrict($('#ecM').value), outlierRatio: parseNumStrict($('#ecO').value), minSpecimens: parseNumStrict($('#ecN').value) };
     const m3r = parseNumStrict($('#ecM3').value);
@@ -2243,7 +2243,7 @@ async function notifyIfDue() {
   const opts = { body: parts.join(' · '), icon: 'icon-192.png', tag: 'mixora-due' };
   try {
     const reg = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration() : null;
-    if (reg && reg.showNotification) await reg.showNotification('MixOra Go', opts); else new Notification('MixOra Go', opts);
+    if (reg && reg.showNotification) await reg.showNotification('MixOra CMD', opts); else new Notification('MixOra CMD', opts);
   } catch (e) {}
 }
 async function toggleNotifications() {
@@ -2335,7 +2335,7 @@ function showConflicts(conflicts, stats) {
 }
 
 // ---------- app version + update flow ----------
-const APP_VERSION = 'v2.8.0';
+const APP_VERSION = 'v2.8.1';
 function showUpdateBanner() {
   if (document.getElementById('updBar')) return;
   const ar = S.lang !== 'en', d = document.createElement('div');
