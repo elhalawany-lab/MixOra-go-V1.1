@@ -54,7 +54,7 @@ const STR = {
     conflicts: 'تعارضات المزامنة', keepPhone: 'نسخة الهاتف', keepFile: 'نسخة الملف', importedOk: 'تم الاستيراد', backupSaved: 'تم تنزيل نسخة احتياطية قبل الاستيراد',
     kpis: 'المؤشرات', diagnosis: 'التشخيص', passRate: 'نسبة النجاح', perMix: 'حسب الخلطة',
     diagSpread: 'تشتت كبير بين مكعبات نفس العينة', diagWc: 'نسبة ماء/أسمنت مرتفعة', diagCement: 'محتوى أسمنت منخفض', diagGain: 'زيادة ضعيفة من 7 إلى 28 يوم', diagBelow: 'متوسط 28 يوم أقل من الدرجة المستهدفة', diagNone: 'لا توجد مؤشرات مشكلة واضحة',
-    batchVol: 'حجم الصبّة (م³)', materials: 'الخامات المطلوبة', cement: 'أسمنت (كجم)', water: 'ماء (لتر)', sand: 'رمل (كجم)', gravel: 'زلط (كجم)', gravel1: 'سن 1 (كجم)', gravel2: 'سن 2 (كجم)', admix: 'مضاف (مل)',
+    batchVol: 'حجم الصبّة (م³)', materials: 'الخامات المطلوبة', cement: 'أسمنت (كجم)', water: 'ماء (لتر)', sand: 'رمل (كجم)', gravel: 'زلط (كجم)', gravel1: 'سن 1 (كجم)', gravel2: 'سن 2 (كجم)', admix: 'الإضافات (لتر)', admix2: 'مانع النفاذية (لتر)',
     neededSets: 'عدد التواريخ المطلوبة', neededCubes: 'عدد المكعبات', target: 'المستهدف',
     result28: 'نتيجة 28 يوم', result7: 'نتيجة 7 أيام', evalTitle: 'تقييم النتائج', unverified: 'غير معتمد',
     fillRequired: 'أكمل الحقول المطلوبة', confirmDelete: 'تأكيد الحذف؟ لا يمكن التراجع.', deleted: 'تم الحذف', saved: 'تم الحفظ',
@@ -234,7 +234,7 @@ const STR = {
     conflicts: 'Sync conflicts', keepPhone: 'Phone copy', keepFile: 'File copy', importedOk: 'Import done', backupSaved: 'Backup downloaded before import',
     kpis: 'KPIs', diagnosis: 'Diagnosis', passRate: 'Pass rate', perMix: 'Per mix',
     diagSpread: 'High spread within the same sample', diagWc: 'High water/cement ratio', diagCement: 'Low cement content', diagGain: 'Weak 7 to 28 day gain', diagBelow: '28-day average below target grade', diagNone: 'No clear problem indicators',
-    batchVol: 'Batch volume (m3)', materials: 'Required materials', cement: 'Cement (kg)', water: 'Water (L)', sand: 'Sand (kg)', gravel: 'Gravel (kg)', gravel1: 'Stone 1 (kg)', gravel2: 'Stone 2 (kg)', admix: 'Admixture (ml)',
+    batchVol: 'Batch volume (m3)', materials: 'Required materials', cement: 'Cement (kg)', water: 'Water (L)', sand: 'Sand (kg)', gravel: 'Gravel (kg)', gravel1: 'Stone 1 (kg)', gravel2: 'Stone 2 (kg)', admix: 'Admixture (L)', admix2: 'Waterproofing (L)',
     neededSets: 'Sets needed', neededCubes: 'Cubes needed', target: 'Target',
     result28: '28-day result', result7: '7-day result', evalTitle: 'Results evaluation', unverified: 'UNVERIFIED',
     fillRequired: 'Fill the required fields', confirmDelete: 'Confirm delete? This cannot be undone.', deleted: 'Deleted', saved: 'Saved',
@@ -584,7 +584,8 @@ function calcBatch(mix, vol, m3, cubes, mixerM3) {
   if (mix.gravel1_kg != null || mix.gravel2_kg != null) { rows.push(['gravel1', mix.gravel1_kg, 'kg'], ['gravel2', mix.gravel2_kg, 'kg']); }
   else rows.push(['gravel', mix.gravel_kg, 'kg']);
   if (mix.water_ext_l != null && mix.water_ext_l > 0) rows.push(['waterExt', mix.water_ext_l, 'L']);
-  rows.push(['admix', mix.admixture_ml, 'ml']);
+  rows.push(['admix', mix.admixture_ml, 'L']);
+  if (mix.admixture2_l != null && isFinite(mix.admixture2_l) && mix.admixture2_l > 0) rows.push(['admix2', mix.admixture2_l, 'L']);
   const setsN = Math.max(1, Math.ceil(vol / (m3 || 80)));
   // mixer capacity is already in m3: per-batch = per-m3 x capacity. Never divide by 1000 - kg/m3 x m3 = kg.
   const cap = parseFloat(mixerM3);
@@ -648,7 +649,7 @@ function waterSplit(design, aggFree, added) {
   return { design: d, aggFree: f, aggAdjust: -f, mixer, added: w, total: mixer + f + w, mixerNegative: mixer < 0 };
 }
 // pour/batch sheet: per-m3 quantities x volume x (1 + waste%), split over the entered truck capacity.
-const POUR_PARTS = [['cement', 'kg'], ['water', 'L'], ['sand', 'kg'], ['gravel1', 'kg'], ['gravel2', 'kg'], ['gravel', 'kg'], ['admix', 'ml']];
+const POUR_PARTS = [['cement', 'kg'], ['water', 'L'], ['sand', 'kg'], ['gravel1', 'kg'], ['gravel2', 'kg'], ['gravel', 'kg'], ['admix', 'L'], ['admix2', 'L']];
 function pourSheet(perM3, volM3, wastePct, truckM3) {
   const vol = parseFloat(volM3);
   if (!perM3 || !isFinite(vol) || vol <= 0) return null;
@@ -769,7 +770,8 @@ function mixVolumeCheck(mix, sg, airL) {
   else add('gravel', mix.gravel_kg, g.g1);
   if (mix.water_l != null && isFinite(mix.water_l)) parts.push({ key: 'water', kg: mix.water_l, sg: 1, vol: mix.water_l });
   if (mix.water_ext_l != null && isFinite(mix.water_ext_l) && mix.water_ext_l > 0) parts.push({ key: 'waterExt', kg: mix.water_ext_l, sg: 1, vol: mix.water_ext_l });
-  if (mix.admixture_ml != null && isFinite(mix.admixture_ml)) parts.push({ key: 'admix', kg: null, sg: null, vol: mix.admixture_ml / 1000 });
+  if (mix.admixture_ml != null && isFinite(mix.admixture_ml)) parts.push({ key: 'admix', kg: null, sg: null, vol: mix.admixture_ml });
+  if (mix.admixture2_l != null && isFinite(mix.admixture2_l) && mix.admixture2_l > 0) parts.push({ key: 'admix2', kg: null, sg: null, vol: mix.admixture2_l });
   if (!parts.length) return null;
   const total = parts.reduce((a, p) => a + p.vol, 0);
   const air = (airL != null && isFinite(airL)) ? airL : 0;
@@ -814,13 +816,26 @@ async function createSet(rec) {
   return set;
 }
 
+// v2.3.4: the admixture dose unit changed from ml to litres. One-time conversion of every stored mix
+// (all pre-2.3.4 values are ml by definition: seeds and imports). Guarded by a settings flag.
+async function migrateAdmixToLiters() {
+  if (S.admixL) return;
+  const mixes = await dbAll('mixes');
+  for (const m of mixes) {
+    // convert only ml-scale values: litre doses are single digits, so a value above 100 is ml.
+    // the scale check keeps this safe even if the flag is lost (e.g. an old settings backup restored later).
+    if (m.admixture_ml != null && isFinite(m.admixture_ml) && m.admixture_ml > 100) { m.admixture_ml = m.admixture_ml / 1000; await dbPut('mixes', m); }
+  }
+  S.admixL = true; saveSettings();
+}
+
 // The 5 plant mixes from the engineer's sheet (SSD basis). Seeded once when the mixes table is empty.
 const SEED_MIXES = [
-  { name: 'C18', grade: 18, cement_type: 'OPC', cement_kg: 250, water_l: 200, water_ext_l: 0, sand_kg: 800, gravel1_kg: 670, gravel2_kg: 450, admixture_ml: 4000, wc: 0.80 },
-  { name: 'C20', grade: 20, cement_type: 'SRC', cement_kg: 270, water_l: 195, water_ext_l: 0, sand_kg: 800, gravel1_kg: 600, gravel2_kg: 500, admixture_ml: 6000, wc: 0.72 },
-  { name: 'C30', grade: 30, cement_type: 'OPC', cement_kg: 400, water_l: 195, water_ext_l: 0, sand_kg: 700, gravel1_kg: 600, gravel2_kg: 500, admixture_ml: 9500, wc: 0.49 },
-  { name: "C30'", grade: 30, cement_type: 'OPC', cement_kg: 350, water_l: 190, water_ext_l: 10, sand_kg: 730, gravel1_kg: 600, gravel2_kg: 500, admixture_ml: 8500, wc: 0.57 },
-  { name: 'C35', grade: 35, cement_type: 'SRC', cement_kg: 425, water_l: 190, water_ext_l: 15, sand_kg: 670, gravel1_kg: 600, gravel2_kg: 500, admixture_ml: 11500, wc: 0.48 }
+  { name: 'C18', grade: 18, cement_type: 'OPC', cement_kg: 250, water_l: 200, water_ext_l: 0, sand_kg: 800, gravel1_kg: 670, gravel2_kg: 450, admixture_ml: 4, wc: 0.80 },
+  { name: 'C20', grade: 20, cement_type: 'SRC', cement_kg: 270, water_l: 195, water_ext_l: 0, sand_kg: 800, gravel1_kg: 600, gravel2_kg: 500, admixture_ml: 6, wc: 0.72 },
+  { name: 'C30', grade: 30, cement_type: 'OPC', cement_kg: 400, water_l: 195, water_ext_l: 0, sand_kg: 700, gravel1_kg: 600, gravel2_kg: 500, admixture_ml: 9.5, wc: 0.49 },
+  { name: "C30'", grade: 30, cement_type: 'OPC', cement_kg: 350, water_l: 190, water_ext_l: 10, sand_kg: 730, gravel1_kg: 600, gravel2_kg: 500, admixture_ml: 8.5, wc: 0.57 },
+  { name: 'C35', grade: 35, cement_type: 'SRC', cement_kg: 425, water_l: 190, water_ext_l: 15, sand_kg: 670, gravel1_kg: 600, gravel2_kg: 500, admixture_ml: 11.5, wc: 0.48 }
 ];
 async function seedPlantMixes() {
   if (S.seededV2) return;
@@ -1353,7 +1368,8 @@ function mixForm(existing) {
     + '<div><label>' + t('gravel1') + '</label><input id="mfGravel1" type="text" inputmode="decimal" value="' + esc(e.gravel1_kg != null ? e.gravel1_kg : (e.gravel_kg || '')) + '"></div></div>'
     + '<div class="grid2"><div><label>' + t('gravel2') + '</label><input id="mfGravel2" type="text" inputmode="decimal" value="' + esc(e.gravel2_kg || '') + '"></div>'
     + '<div><label>' + t('waterExt') + '</label><input id="mfWaterExt" type="text" inputmode="decimal" value="' + esc(e.water_ext_l || '') + '" placeholder="0"></div></div>'
-    + '<label>' + t('admix') + '</label><input id="mfAdmix" type="text" inputmode="decimal" value="' + esc(e.admixture_ml || '') + '">'
+    + '<label>' + t('admix') + '</label><input id="mfAdmix" type="text" inputmode="decimal" value="' + esc(e.admixture_ml || '') + '" placeholder="0">'
+    + '<label>' + t('admix2') + '</label><input id="mfAdmix2" type="text" inputmode="decimal" value="' + esc(e.admixture2_l || '') + '" placeholder="0">'
     + '<label>' + t('notes') + '</label><input id="mfNotes" value="' + esc(e.notes || '') + '">'
     + '<div class="row-actions"><button class="btn" id="mfSave">' + t('save') + '</button><button class="btn sec" id="mfCancel">' + t('cancel') + '</button></div>');
   $('#mfCancel', box).onclick = closeModal;
@@ -1361,7 +1377,7 @@ function mixForm(existing) {
     const name = $('#mfName', box).value.trim(), gradeR = parseNumStrict($('#mfGrade', box).value);
     if (!name || !gradeR.ok) { toast(t('fillRequired')); return; }
     const rec = existing || { id: uid(), created_at: nowIso() };
-    const vals = { wc: parseNumStrict($('#mfWc', box).value), cement_kg: parseNumStrict($('#mfCem', box).value), water_l: parseNumStrict($('#mfWat', box).value), sand_kg: parseNumStrict($('#mfSand', box).value), admixture_ml: parseNumStrict($('#mfAdmix', box).value), gravel1_kg: parseNumStrict($('#mfGravel1', box).value), gravel2_kg: parseNumStrict($('#mfGravel2', box).value), water_ext_l: parseNumStrict($('#mfWaterExt', box).value) };
+    const vals = { wc: parseNumStrict($('#mfWc', box).value), cement_kg: parseNumStrict($('#mfCem', box).value), water_l: parseNumStrict($('#mfWat', box).value), sand_kg: parseNumStrict($('#mfSand', box).value), admixture_ml: parseNumStrict($('#mfAdmix', box).value), admixture2_l: parseNumStrict($('#mfAdmix2', box).value), gravel1_kg: parseNumStrict($('#mfGravel1', box).value), gravel2_kg: parseNumStrict($('#mfGravel2', box).value), water_ext_l: parseNumStrict($('#mfWaterExt', box).value) };
     if (Object.keys(vals).some(k => !vals[k].ok && !vals[k].empty)) { toast(t('badNumber')); return; }
     Object.keys(vals).forEach(k => { rec[k] = vals[k].ok ? vals[k].value : null; });
     Object.assign(rec, { name, grade: gradeR.value, cement_type: $('#mfCemType', box).value.trim() || null, notes: $('#mfNotes', box).value.trim(), updated_at: nowIso() });
@@ -2003,7 +2019,7 @@ async function pourForm(existing, pours, plants) {
     if (!m || !vr.ok || vr.value <= 0) { toast(t('fillRequired')); return; }
     const wr = parseNumStrict($('#pfWaste', box).value), tr = parseNumStrict($('#pfTruck', box).value);
     // snapshot the mix quantities so the sheet stays right even if the mix is edited later
-    const perM3 = { cement: m.cement_kg, water: m.water_l, sand: m.sand_kg, admix: m.admixture_ml };
+    const perM3 = { cement: m.cement_kg, water: m.water_l, sand: m.sand_kg, admix: m.admixture_ml, admix2: m.admixture2_l };
     if (m.gravel1_kg != null || m.gravel2_kg != null) { perM3.gravel1 = m.gravel1_kg; perM3.gravel2 = m.gravel2_kg; }
     else perM3.gravel = m.gravel_kg;
     const rec = existing || { id: uid(), created_at: nowIso() };
@@ -2093,8 +2109,8 @@ async function excelExport() {
     });
   });
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(spRows), t('enterResults'));
-  const mixRows = [[t('mix'), t('target') + ' (MPa)', 'w/c', t('cement'), t('water'), t('sand'), t('gravel1'), t('gravel2'), t('admix'), t('notes')]];
-  mixes.forEach(m => mixRows.push([m.name, gradeMpa(m) || '', m.wc || '', m.cement_kg || '', m.water_l || '', m.sand_kg || '', m.gravel1_kg != null ? m.gravel1_kg : (m.gravel_kg || ''), m.gravel2_kg || '', m.admixture_ml || '', m.notes || '']));
+  const mixRows = [[t('mix'), t('target') + ' (MPa)', 'w/c', t('cement'), t('water'), t('sand'), t('gravel1'), t('gravel2'), t('admix'), t('admix2'), t('notes')]];
+  mixes.forEach(m => mixRows.push([m.name, gradeMpa(m) || '', m.wc || '', m.cement_kg || '', m.water_l || '', m.sand_kg || '', m.gravel1_kg != null ? m.gravel1_kg : (m.gravel_kg || ''), m.gravel2_kg || '', m.admixture_ml || '', m.admixture2_l || '', m.notes || '']));
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(mixRows), t('mixes'));
   if (ncrs.length) {
     const nRows = [[t('label'), t('date'), t('ncrDesc'), t('ncrSev'), t('status'), t('ncrRoot'), t('ncrCorr'), t('ncrPrev')]];
@@ -2247,7 +2263,7 @@ function showConflicts(conflicts, stats) {
 }
 
 // ---------- app version + update flow ----------
-const APP_VERSION = 'v2.3.3';
+const APP_VERSION = 'v2.3.4';
 function showUpdateBanner() {
   if (document.getElementById('updBar')) return;
   const ar = S.lang !== 'en', d = document.createElement('div');
@@ -2273,6 +2289,7 @@ async function setupUpdates() {
 // ---------- boot ----------
 async function boot() {
   await dbOpen();
+  await migrateAdmixToLiters();
   await seedPlantMixes();
   applyShell();
   $('#themeBtn').onclick = () => { S.theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; saveSettings(); applyShell(); };
