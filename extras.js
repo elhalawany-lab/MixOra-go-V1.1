@@ -76,7 +76,7 @@ const COST_ITEMS = [
   { key: 'sand', field: 'sand_kg', unit: 'ton', div: 1000 },
   { key: 'gravel1', field: 'gravel1_kg', unit: 'ton', div: 1000 },
   { key: 'gravel2', field: 'gravel2_kg', unit: 'ton', div: 1000 },
-  { key: 'admix', field: 'admixture_ml', unit: 'L', div: 1000 }
+  { key: 'admix', field: 'admixture_ml', unit: 'L', div: 1 }
 ];
 function mixCost(mix, prices) {
   prices = prices || {};
@@ -107,11 +107,11 @@ function doseCheck(range, dose) {
   if (dose > range.max) return 'above';
   return 'within';
 }
-// dose of a saved mix in the range's unit. units: 'Lm3' = litres per m3 (mix admixture is ml per m3), 'ml100' = ml per 100 kg cement
+// dose of a saved mix in the range's unit. units: 'Lm3' = litres per m3 (mix admixture is stored in litres per m3), 'ml100' = ml per 100 kg cement
 function mixDoseInUnit(mix, unit) {
   if (!mix || mix.admixture_ml == null || !isFinite(mix.admixture_ml)) return null;
-  if (unit === 'Lm3') return mix.admixture_ml / 1000;
-  if (unit === 'ml100') return mix.cement_kg ? mix.admixture_ml / mix.cement_kg * 100 : null;
+  if (unit === 'Lm3') return mix.admixture_ml;
+  if (unit === 'ml100') return mix.cement_kg ? mix.admixture_ml * 100000 / mix.cement_kg : null;
   return null;
 }
 
@@ -186,7 +186,7 @@ const X_AR = {
   toolSav: 'التوفير والرفض', savTitle: 'التوفير والرفض', savNote: 'كله من خلطاتك وأسعارك ونتائجك إنت. التوفير ما بيتحسبش "مؤكد" إلا لو جودة الخلطة الجديدة ثابتة.', savOld: 'الخلطة الأساس (القديمة)', savNew: 'الخلطة الجديدة', savChange: 'تاريخ التغيير (اختياري)', savVol: 'الكمية الشهرية (م³)', savMinCubes: 'أقل عدد مكعبات 28 يوم للمقارنة (تقدير مني، عدّله)', savRejOld: 'كمية مرفوضة، الأساس (م³)', savRejNew: 'كمية مرفوضة، الجديدة (م³)', savDiffTitle: 'فرق الخامات لكل م³', savItem: 'الخامة', savOldQ: 'أساس', savNewQ: 'جديد', savDelta: 'الفرق',
   savCostTitle: 'التكلفة', savPerM3Old: 'تكلفة الأساس/م³', savPerM3New: 'تكلفة الجديدة/م³', savPerM3: 'توفير/م³', savMonthly: 'توفير شهري', savNeedPrices: 'أسعار ناقصة: ادخلها في شاشة التكلفة', savRejTitle: 'الرفض (مكعبات 28 يوم أقل من المقاومة المطلوبة)', savRejDef: 'التعريف المستخدم: مكعب 28 يوم أقل من مقاومة الخلطة المطلوبة. لسه ما حددتش تعريفك للرفض.', savSets: 'عينات', savCubes: 'مكعبات', savBelow: 'أقل من المطلوب', savRate: 'النسبة', savRejCost: 'تكلفة الرفض', savRejSave: 'فرق تكلفة الرفض',
   savConfirmed: 'التوفير مؤكد حسب بياناتك', savUnconfirmed: 'التوفير غير مؤكد', savR_prices: 'أسعار ناقصة', savR_fewCubes: 'مكعبات 28 يوم قليلة، المقارنة مش موثوقة', savR_ctlData: 'بيانات كارت التحكم للخلطة الجديدة غير كافية', savR_ctlPoor: 'معامل الاختلاف V للخلطة الجديدة في فئة ضعيف', savR_ctlWorse: 'V للخلطة الجديدة أسوأ من الأساس', savR_rejWorse: 'نسبة الرفض في الجديدة أعلى', savNoMix: 'محتاج خلطتين على الأقل', savGradeMissing: 'مقاومة الخلطة المطلوبة غير مدخلة',
-  savFields: { cement_kg: 'أسمنت (كجم)', water_l: 'مياه (لتر)', sand_kg: 'رمل (كجم)', gravel1_kg: 'سن 1 (كجم)', gravel2_kg: 'سن 2 (كجم)', admixture_ml: 'مضاف (مل)' }
+  savFields: { cement_kg: 'أسمنت (كجم)', water_l: 'مياه (لتر)', sand_kg: 'رمل (كجم)', gravel1_kg: 'سن 1 (كجم)', gravel2_kg: 'سن 2 (كجم)', admixture_ml: 'الإضافات (لتر)' }
 };
 const X_EN = {
   tools: 'More tools', toolPeriod: 'Weekly / monthly report', toolControl: 'Control chart, SD / CV', toolCost: 'Cost tracking', toolLabels: 'Cube QR labels', toolWizard: 'Problem diagnosis wizard', toolDose: 'Admixture range check',
@@ -210,7 +210,7 @@ const X_EN = {
   toolSav: 'Savings and rejection', savTitle: 'Savings and rejection', savNote: 'All from your own mixes, prices and results. A saving is only "confirmed" when the new mix quality holds.', savOld: 'Baseline mix (old)', savNew: 'New mix', savChange: 'Change date (optional)', savVol: 'Monthly volume (m³)', savMinCubes: 'Minimum 28-day cubes for comparison (my estimate, edit it)', savRejOld: 'Rejected quantity, baseline (m³)', savRejNew: 'Rejected quantity, new (m³)', savDiffTitle: 'Material difference per m³', savItem: 'Material', savOldQ: 'Baseline', savNewQ: 'New', savDelta: 'Diff',
   savCostTitle: 'Cost', savPerM3Old: 'Baseline cost/m³', savPerM3New: 'New cost/m³', savPerM3: 'Saving/m³', savMonthly: 'Monthly saving', savNeedPrices: 'Prices missing: enter them in the Cost screen', savRejTitle: 'Rejection (28-day cubes below required strength)', savRejDef: 'Definition used: a 28-day cube below the required mix strength. You have not defined your own rejection yet.', savSets: 'Sets', savCubes: 'Cubes', savBelow: 'Below required', savRate: 'Rate', savRejCost: 'Rejection cost', savRejSave: 'Rejection cost difference',
   savConfirmed: 'Saving confirmed by your data', savUnconfirmed: 'Saving not confirmed', savR_prices: 'Prices missing', savR_fewCubes: 'Few 28-day cubes, comparison not reliable', savR_ctlData: 'Not enough control-chart data for the new mix', savR_ctlPoor: 'New mix overall V is in the poor class', savR_ctlWorse: 'New mix V is worse than the baseline', savR_rejWorse: 'New mix rejection rate is higher', savNoMix: 'Need at least two mixes', savGradeMissing: 'Required mix strength not entered',
-  savFields: { cement_kg: 'Cement (kg)', water_l: 'Water (L)', sand_kg: 'Sand (kg)', gravel1_kg: 'Gravel 1 (kg)', gravel2_kg: 'Gravel 2 (kg)', admixture_ml: 'Admixture (ml)' }
+  savFields: { cement_kg: 'Cement (kg)', water_l: 'Water (L)', sand_kg: 'Sand (kg)', gravel1_kg: 'Gravel 1 (kg)', gravel2_kg: 'Gravel 2 (kg)', admixture_ml: 'Admixture (L)' }
 };
 if (typeof STR !== 'undefined') { Object.assign(STR.ar, X_AR); Object.assign(STR.en, X_EN); }
 
