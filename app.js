@@ -214,7 +214,7 @@ const STR = {
     pdfFail: 'تعذر إنشاء الـ PDF',
     rpTitle: 'تقرير نتائج اختبار مقاومة الضغط', rpSet: 'المجموعة', rpDate: 'التاريخ', rpPage: 'صفحة', rpSecInfo: 'بيانات العينة', rpSecRes: 'نتائج الكسر', rpSecAvg: 'المتوسطات',
     rpCast: 'تاريخ الصب', rpAgeDay: 'العمر (يوم)', rpKn: 'الحمل kN', rpLimSingle: 'الحد الأدنى للعينة المنفردة', rpLimAvg: 'الحد الأدنى للمتوسط', rpLimOut: 'حد العينة الشاذة', rpSamples: 'عينات',
-    rpBelow: 'أقل من الحدود', rpDiagDefault: 'مطابق للمواصفات', sfDiagHint: 'اكتب التشخيص بنفسك (اختياري). لو سيبته فاضي هيظهر في التقرير: مطابق للمواصفات', rpDiagEdit: 'نص التشخيص في التقرير (تقدر تعدله قبل الطباعة أو الـ PDF)', rpDiagReset: 'رجوع للنص التلقائي', rpSigQC: 'مهندس الجودة QC', rpSigLab: 'المعمل Lab', rpSigPM: 'مدير المشروع PM', rpUnit: 'بوحدة', rpNoLogo: '',
+    rpBelow: 'أقل من الحدود', rpPct: '٪ المستهدف', rpDiagDefault: 'مطابق للمواصفات', sfDiagHint: 'اكتب التشخيص بنفسك (اختياري). لو سيبته فاضي هيظهر في التقرير: مطابق للمواصفات', rpDiagEdit: 'نص التشخيص في التقرير (تقدر تعدله قبل الطباعة أو الـ PDF)', rpDiagReset: 'رجوع للنص التلقائي', rpSigQC: 'مهندس الجودة QC', rpSigLab: 'المعمل Lab', rpSigPM: 'مدير المشروع PM', rpUnit: 'بوحدة', rpNoLogo: '',
     cementType: 'نوع الأسمنت',
     waterExt: 'ماء خارجي (لتر/م³)',
     bkSettingsApplied: 'تمت استعادة الإعدادات والشعار من النسخة',
@@ -394,7 +394,7 @@ const STR = {
     pdfFail: 'Could not create the PDF',
     rpTitle: 'Compressive Strength Test Report', rpSet: 'Set', rpDate: 'Date', rpPage: 'Page', rpSecInfo: 'Sample details', rpSecRes: 'Crushing results', rpSecAvg: 'Averages',
     rpCast: 'Cast date', rpAgeDay: 'Age (days)', rpKn: 'Load kN', rpLimSingle: 'Minimum single specimen', rpLimAvg: 'Minimum average', rpLimOut: 'Outlier limit', rpSamples: 'specimens',
-    rpBelow: 'Below limits', rpDiagDefault: 'Conforms to specifications', sfDiagHint: 'Write the diagnosis yourself (optional). If left empty the report says: Conforms to specifications', rpDiagEdit: 'Diagnosis text in the report (edit before printing or PDF)', rpDiagReset: 'Reset to automatic text', rpSigQC: 'QC Engineer', rpSigLab: 'Lab', rpSigPM: 'Project Manager', rpUnit: 'unit', rpNoLogo: '',
+    rpBelow: 'Below limits', rpPct: '% of target', rpDiagDefault: 'Conforms to specifications', sfDiagHint: 'Write the diagnosis yourself (optional). If left empty the report says: Conforms to specifications', rpDiagEdit: 'Diagnosis text in the report (edit before printing or PDF)', rpDiagReset: 'Reset to automatic text', rpSigQC: 'QC Engineer', rpSigLab: 'Lab', rpSigPM: 'Project Manager', rpUnit: 'unit', rpNoLogo: '',
     cementType: 'Cement type',
     waterExt: 'External water (L/m3)',
     bkSettingsApplied: 'Settings and logo restored from the backup',
@@ -1238,12 +1238,13 @@ async function reportView(set, mix, specs, ev, diags) {
     rows += '<tr><td>' + bdiAr(specCode(set, sp)) + '</td><td class="n">' + bdiLtr(sp.age_days + '') + '</td>'
       + '<td class="n" data-rl="kn">' + (sp.load_kn != null ? bdiLtr(fmtNum(sp.load_kn, 1)) : (sp.load_raw != null ? esc(sp.load_raw) + ' ؟' : '-')) + '</td>'
       + '<td class="n">' + (sp.strength_mpa != null ? bdiLtr(fmtNum(sp.strength_mpa, 2)) : '-') + '</td>'
-      + '<td class="n" data-rl="kgcm2">' + (sp.strength_mpa != null ? bdiLtr(fmtNum(sp.strength_mpa * KGCM2_PER_MPA, 0)) : '-') + '</td></tr>';
+      + '<td class="n" data-rl="kgcm2">' + (sp.strength_mpa != null ? bdiLtr(fmtNum(sp.strength_mpa * KGCM2_PER_MPA, 0)) : '-') + '</td>'
+      + '<td class="n">' + (sp.strength_mpa != null && g ? bdiLtr(fmtNum(sp.strength_mpa / g * 100, 1)) : '-') + '</td></tr>';
   });
   let avgs = '';
   Object.keys(groups).forEach(age => {
     const vals = groupStrengths(groups[age]);
-    if (vals.length) avgs += '<tr><td class="n">' + bdiLtr(age + '') + '</td><td class="n">' + bdiLtr(fmtNum(avg(vals), 2)) + '</td><td class="n">' + bdiLtr(fmtNum(avg(vals) * KGCM2_PER_MPA, 0)) + '</td></tr>';
+    if (vals.length) avgs += '<tr><td class="n">' + bdiLtr(age + '') + '</td><td class="n">' + bdiLtr(fmtNum(avg(vals), 2)) + '</td><td class="n">' + bdiLtr(fmtNum(avg(vals) * KGCM2_PER_MPA, 0)) + '</td><td class="n">' + (g ? bdiLtr(fmtNum(avg(vals) / g * 100, 1)) : '-') + '</td></tr>';
   });
   const evalTxt = (ev.status === 'fail' ? t('failP') + (ev.findings.length ? ': ' : '') : ev.status === 'insufficient' ? t('insufficient') + (ev.findings.length ? ': ' : '') : '')
     + (ev.findings.length ? summarizeFindings(ev.findings).join(' · ') : (ev.tested ? (ev.limits && !ev.limits.userSet ? t('passDefault') : t('passP')) + ' (' + verifLabel() + ')' : t('pending')));
@@ -1264,8 +1265,8 @@ async function reportView(set, mix, specs, ev, diags) {
     + (mix && mix.cement_kg ? '<tr data-rl="mix"><th>' + t('cement') + '</th><td>' + esc(mix.cement_kg || '-') + '</td><th>w/c</th><td>' + esc(mix.wc || '-') + '</td></tr>' : '')
     + (mix && (mix.gravel1_kg != null || mix.gravel2_kg != null) ? '<tr data-rl="mix"><th>' + t('gravel1') + '</th><td>' + esc(mix.gravel1_kg ?? '-') + '</td><th>' + t('gravel2') + '</th><td>' + esc(mix.gravel2_kg ?? '-') + '</td></tr>' : (mix && mix.gravel_kg != null ? '<tr data-rl="mix"><th>' + t('gravel') + '</th><td>' + esc(mix.gravel_kg) + '</td><th></th><td></td></tr>' : ''))
     + '</tbody></table></div>'
-    + '<h3 class="rep-h">' + t('rpSecRes') + '</h3><div class="tbl"><table class="rep-res"><thead><tr><th>' + t('label') + '</th><th class="n">' + t('rpAgeDay') + '</th><th class="n" data-rl="kn">' + t('rpKn') + '</th><th class="n">MPa</th><th class="n" data-rl="kgcm2">kg/cm²</th></tr></thead><tbody>' + rows + '</tbody></table></div>'
-    + '<div data-rl="avgs"><h3 class="rep-h">' + t('rpSecAvg') + '</h3><div class="tbl"><table class="rep-avg"><thead><tr><th class="n">' + t('rpAgeDay') + '</th><th class="n">MPa</th><th class="n" data-rl="kgcm2">kg/cm²</th></tr></thead><tbody>' + avgs + '</tbody></table></div></div>'
+    + '<h3 class="rep-h">' + t('rpSecRes') + '</h3><div class="tbl"><table class="rep-res"><thead><tr><th>' + t('label') + '</th><th class="n">' + t('rpAgeDay') + '</th><th class="n" data-rl="kn">' + t('rpKn') + '</th><th class="n">MPa</th><th class="n" data-rl="kgcm2">kg/cm²</th><th class="n">' + t('rpPct') + '</th></tr></thead><tbody>' + rows + '</tbody></table></div>'
+    + '<div data-rl="avgs"><h3 class="rep-h">' + t('rpSecAvg') + '</h3><div class="tbl"><table class="rep-avg"><thead><tr><th class="n">' + t('rpAgeDay') + '</th><th class="n">MPa</th><th class="n" data-rl="kgcm2">kg/cm²</th><th class="n">' + t('rpPct') + '</th></tr></thead><tbody>' + avgs + '</tbody></table></div></div>'
     + '<div data-rl="eval"><h3 class="rep-h">' + t('evalTitle') + '</h3>' + limTbl + (belowLine ? '<div class="rep-fail">' + esc(belowLine) + '</div>' : '')
     + '</div><div data-rl="diag"><h3 class="rep-h">' + t('diagnosis') + '</h3><div class="rep-diag" id="rpDiagView">' + esc(diagTxt) + '</div></div>'
     + '<div class="rep-sig" data-rl="sig"><div>' + esc(t('rpSigQC')) + '</div><div>' + esc(t('rpSigLab')) + '</div><div>' + esc(t('rpSigPM')) + '</div></div></div>'
@@ -1294,9 +1295,10 @@ async function reportView(set, mix, specs, ev, diags) {
       const rowsD = specs.map(sp => [specCode(set, sp), String(sp.age_days),
         sp.load_kn != null ? fmtNum(sp.load_kn, 1) : (sp.load_raw != null ? String(sp.load_raw) + ' ?' : '-'),
         sp.strength_mpa != null ? fmtNum(sp.strength_mpa, 2) : '-',
-        sp.strength_mpa != null ? fmtNum(sp.strength_mpa * KGCM2_PER_MPA, 0) : '-']);
+        sp.strength_mpa != null ? fmtNum(sp.strength_mpa * KGCM2_PER_MPA, 0) : '-',
+        sp.strength_mpa != null && g ? fmtNum(sp.strength_mpa / g * 100, 1) : '-']);
       const avgsD = [];
-      Object.keys(groups).forEach(age => { const vals = groupStrengths(groups[age]); if (vals.length) avgsD.push([String(age), fmtNum(avg(vals), 2), fmtNum(avg(vals) * KGCM2_PER_MPA, 0)]); });
+      Object.keys(groups).forEach(age => { const vals = groupStrengths(groups[age]); if (vals.length) avgsD.push([String(age), fmtNum(avg(vals), 2), fmtNum(avg(vals) * KGCM2_PER_MPA, 0), g ? fmtNum(avg(vals) / g * 100, 1) : '-']); });
       const info = [];
       const first = [];
       if (!h.project) first.push(t('project'), set.project || '-');
@@ -1313,9 +1315,9 @@ async function reportView(set, mix, specs, ev, diags) {
         else if (mix.gravel_kg != null) info.push([t('gravel'), String(mix.gravel_kg), '', '']);
       }
       const data = {
-        rtl, L: { set: t('rpSet'), date: t('rpDate'), page: t('rpPage'), secInfo: t('rpSecInfo'), secRes: t('rpSecRes'), secAvg: t('rpSecAvg'), secEval: t('evalTitle'), secDiag: t('diagnosis'), code: t('label'), age: t('rpAgeDay'), kn: t('rpKn') },
+        rtl, L: { set: t('rpSet'), date: t('rpDate'), page: t('rpPage'), secInfo: t('rpSecInfo'), secRes: t('rpSecRes'), secAvg: t('rpSecAvg'), secEval: t('evalTitle'), secDiag: t('diagnosis'), code: t('label'), age: t('rpAgeDay'), kn: t('rpKn'), pct: t('rpPct') },
         title: t('rpTitle'), setLabel: set.label, date: todayStr(), info, rows: rowsD, showKn: !h.kn, showKg: !h.kgcm2,
-        avgs: avgsD, showAvgs: !h.avgs,
+        avgs: avgsD, showAvgs: !h.avgs, showPct: true,
         limits: limCells ? { cells: limCells, note: limNote } : null,
         evalLine: belowLine ? { text: belowLine, fail: true } : null, showEval: !h.eval,
         diag: diagCur, showDiag: !h.diag, showSig: !h.sig, sig: [t('rpSigQC'), t('rpSigLab'), t('rpSigPM')], logo
@@ -2263,7 +2265,7 @@ function showConflicts(conflicts, stats) {
 }
 
 // ---------- app version + update flow ----------
-const APP_VERSION = 'v2.3.4';
+const APP_VERSION = 'v2.3.5';
 function showUpdateBanner() {
   if (document.getElementById('updBar')) return;
   const ar = S.lang !== 'en', d = document.createElement('div');
