@@ -146,3 +146,8 @@ ul.wz{margin:6px 0 12px;padding-inline-start:20px;line-height:1.9;font-size:14px
   .report-doc,.report-doc *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
   .report-doc{background:#fff !important;color:#1a1a1a !important}
 }
+
+.rep-sig>div{position:relative}
+.rep-sig.has-sig{margin-top:58px}
+.rep-sigimg{position:absolute;left:50%;bottom:100%;margin-bottom:-5px;transform:translateX(-50%);max-height:54px;max-width:84%;mix-blend-mode:multiply;pointer-events:none}
+#rpWa{background:#1faa59;border-color:#1faa59;color:#fff}
