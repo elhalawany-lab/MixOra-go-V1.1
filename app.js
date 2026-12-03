@@ -2331,29 +2331,32 @@ async function syncImport(file) {
   toast(t('importedOk') + ' (+' + added + ' ↑' + updated + ')'); render();
 }
 function showConflicts(conflicts, stats) {
-  let html = '<h3>' + t('conflicts') + ' (' + conflicts.length + ')</h3><div class="note">' + t('importQ') + '</div>';
+  const ar = S.lang !== 'en', N = conflicts.length;
+  let html = '<h3>' + t('conflicts') + ' (' + N + ')</h3><div class="note">' + t('importQ') + '</div>';
+  html += '<div class="msg">' + (ar ? stats.added + ' جديد · ' + N + ' متعارض · ' + stats.skipped + ' متطابق' : stats.added + ' new · ' + N + ' conflicting · ' + stats.skipped + ' identical') + '</div>';
+  html += '<div class="row-actions" style="margin:8px 0"><button class="btn sec small" id="cfAllLocal">' + (ar ? 'الكل من الهاتف (' + N + ')' : 'All from phone (' + N + ')') + '</button><button class="btn small" id="cfAllFile">' + (ar ? 'الكل من الملف (' + N + ')' : 'All from file (' + N + ')') + '</button></div>';
+  html += N > 5 ? '<details><summary class="note">' + (ar ? 'اختيار واحد واحد' : 'Choose one by one') + '</summary>' : '';
   conflicts.forEach((c, i) => {
     const lab = c.local.label || c.local.name || c.local.id;
     html += '<div class="conf-row"><div><b>' + bdiAr(lab) + '</b><br><span class="note">' + t('keepPhone') + ' ' + bdiLtr((c.local.updated_at || '').slice(0, 16)) + ' · ' + t('keepFile') + ' ' + bdiLtr((c.incoming.updated_at || '').slice(0, 16)) + '</span></div>'
       + '<div class="row-actions"><button class="btn sec small" data-pick="local" data-i="' + i + '">' + t('keepPhone') + '</button><button class="btn small" data-pick="incoming" data-i="' + i + '">' + t('keepFile') + '</button></div></div>';
   });
+  html += N > 5 ? '</details>' : '';
   html += '<div class="row-actions"><button class="btn" id="cfApply">' + t('save') + '</button></div>';
   const box = openModal(html);
   conflicts.forEach(c => c.pick = 'local');
-  $$('[data-pick]', box).forEach(b => b.onclick = () => {
-    const i = +b.dataset.i; conflicts[i].pick = b.dataset.pick;
-    $$('[data-i="' + i + '"]', box).forEach(x => x.className = x.dataset.pick === b.dataset.pick ? (x.dataset.pick === 'incoming' ? 'btn small' : 'btn sec small') : 'btn sec small');
-    b.className = b.dataset.pick === 'incoming' ? 'btn small' : 'btn small';
-    $$('[data-i="' + i + '"]', box).forEach(x => { x.style.outline = x.dataset.pick === conflicts[i].pick ? '2px solid var(--accent)' : 'none'; });
-  });
+  const mark = i => $$('[data-i="' + i + '"]', box).forEach(x => { x.style.outline = x.dataset.pick === conflicts[i].pick ? '2px solid var(--accent)' : 'none'; });
+  $$('[data-pick]', box).forEach(b => b.onclick = () => { const i = +b.dataset.i; conflicts[i].pick = b.dataset.pick; mark(i); });
+  $('#cfAllLocal', box).onclick = () => { conflicts.forEach((c, i) => { c.pick = 'local'; mark(i); }); toast(ar ? 'الكل من الهاتف' : 'All from phone'); };
+  $('#cfAllFile', box).onclick = () => { conflicts.forEach((c, i) => { c.pick = 'incoming'; mark(i); }); toast(ar ? 'الكل من الملف' : 'All from file'); };
   $('#cfApply', box).onclick = async () => {
-    for (const c of conflicts) if (c.pick === 'incoming') await dbPutRaw(c.table, c.incoming);
-    closeModal(); toast(t('importedOk') + ' (+' + stats.added + ' ↑' + (stats.updated + conflicts.length) + ')'); render();
+    let n = 0; for (const c of conflicts) if (c.pick === 'incoming') { await dbPutRaw(c.table, c.incoming); n++; }
+    closeModal(); toast(t('importedOk') + ' (+' + stats.added + ' ↑' + (stats.updated + n) + ')'); render();
   };
 }
 
 // ---------- app version + update flow ----------
-const APP_VERSION = 'v2.9.1';
+const APP_VERSION = 'v2.9.2';
 function showUpdateBanner() {
   if (document.getElementById('updBar')) return;
   const ar = S.lang !== 'en', d = document.createElement('div');
