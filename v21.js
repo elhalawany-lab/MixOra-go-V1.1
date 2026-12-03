@@ -303,7 +303,7 @@ function v21PdfBuild(JsPDF, d) {
   const sy = BOT - 10, sw = 52, gap = (R - L - sw * 3) / 2;
   d.sig.forEach((s, i) => { const x = rtl ? R - sw - i * (sw + gap) : L + i * (sw + gap); pdf.setDrawColor(51, 51, 51); pdf.setLineWidth(0.3); pdf.line(x, sy - 8, x + sw, sy - 8); if (d.sigImg && i === d.sigSlot) { const q = d.sigImg, ih = Math.min(15, sw * 0.84 * q.h / q.w), iw = ih * q.w / q.h; try { pdf.saveGraphicsState(); pdf.setGState(new pdf.GState({ opacity: 0.94 })); pdf.addImage(q.dataUrl, 'PNG', x + (sw - iw) / 2, sy - 8 - ih + 1.1, iw, ih); pdf.restoreGraphicsState(); } catch (e) {} } txt(s, x + sw / 2, sy - 2.5, { size: 9.5, bold: true, color: NAVY, align: 'center', dir }); });
   const n = pdf.getNumberOfPages();
-  for (let p = 1; p <= n; p++) { pdf.setPage(p); pdf.setDrawColor(207, 214, 224); pdf.setLineWidth(0.2); pdf.line(L, BOT, R, BOT); txt('MixOra Go', rtl ? L : R, BOT + 5, { size: 8, color: [119, 119, 119], align: rtl ? 'left' : 'right', dir: 'ltr' }); txt(d.L.page + ' ' + p + ' / ' + n, anchor, BOT + 5, { size: 8, color: [119, 119, 119], align: al, dir }); }
+  for (let p = 1; p <= n; p++) { pdf.setPage(p); pdf.setDrawColor(207, 214, 224); pdf.setLineWidth(0.2); pdf.line(L, BOT, R, BOT); txt('MixOra CMD', rtl ? L : R, BOT + 5, { size: 8, color: [119, 119, 119], align: rtl ? 'left' : 'right', dir: 'ltr' }); txt(d.L.page + ' ' + p + ' / ' + n, anchor, BOT + 5, { size: 8, color: [119, 119, 119], align: al, dir }); }
   return pdf;
 }
 // simple word wrap by measured width (shaped text)
