@@ -234,10 +234,11 @@ function v21PdfBuild(JsPDF, d) {
   const NAVY = [18, 38, 63], BLUE = [27, 79, 156], BORDER = [185, 194, 207], PALE = [234, 240, 248], ZEBRA = [246, 248, 251];
   let y = TOP;
   const header = () => {
-    let h = 16;
+    let h = d.company ? 17 : 16;
     if (d.logo && d.logo.dataUrl) { const r = d.logo.w / d.logo.h; let w = h * r, hh = h; if (w > 46) { w = 46; hh = w / r; } pdf.addImage(d.logo.dataUrl, 'PNG', rtl ? L : R - w, TOP, w, hh); }
-    txt(d.title, anchor, TOP + 7, { size: 16, bold: true, color: NAVY, align: al, dir });
-    txt(d.subtitle, anchor, TOP + 14, { size: 9.5, color: [85, 85, 85], align: al, dir });
+    if (d.company) txt(d.company, anchor, TOP + 3.6, { size: 9.5, bold: true, color: BLUE, align: al, dir });
+    txt(d.title, anchor, TOP + (d.company ? 9.8 : 7), { size: 16, bold: true, color: NAVY, align: al, dir });
+    txt(d.subtitle, anchor, TOP + (d.company ? 15.4 : 14), { size: 9.5, color: [85, 85, 85], align: al, dir });
     y = TOP + h + 3; pdf.setDrawColor.apply(pdf, BLUE); pdf.setLineWidth(0.7); pdf.line(L, y, R, y); y += 6;
   };
   const newPage = () => { pdf.addPage(); header(); };
@@ -348,7 +349,7 @@ async function v21MonthlyPdf(m) {
   try {
     const rtl = S.lang !== 'en', u = strengthUnitLabel();
     let logo = null;
-    if (S.logo) logo = await new Promise(res => { const im = new Image(); im.onload = () => res({ dataUrl: S.logo, w: im.naturalWidth || 1, h: im.naturalHeight || 1 }); im.onerror = () => res(null); im.src = S.logo; });
+    if (repLogo()) logo = await new Promise(res => { const im = new Image(); im.onload = () => res({ dataUrl: repLogo(), w: im.naturalWidth || 1, h: im.naturalHeight || 1 }); im.onerror = () => res(null); im.src = repLogo(); });
     // chart: 28-day set averages in date order (all sets of the selection, one mix at a time would hide others, so use ratio-free raw values only when a single mix)
     const pts = m.rows.filter(x => x.a28 != null).map(x => ({ date: x.set.date, label: x.set.label, v: x.a28, fail: x.ev.status === 'fail', mix: x.mix ? x.mix.id : '' }));
     let chart = null;
@@ -370,7 +371,7 @@ async function v21MonthlyPdf(m) {
     });
     const projName = V21M.proj === '__all' ? t('mrAllProj') : V21M.proj;
     const data = {
-      rtl, title: t('mrTitle'), subtitle: t('mrMonth') + ': ' + V21M.month + '   |   ' + t('trProject') + ': ' + projName, logo,
+      rtl, company: repCompany(), title: t('mrTitle'), subtitle: t('mrMonth') + ': ' + V21M.month + '   |   ' + t('trProject') + ': ' + projName, logo,
       L: { secSum: t('mrSecSum'), secMix: t('mrSecMix'), secSets: t('mrSecSets'), secChart: t('mrSecChart'), secDiag: t('mrSecDiag'), noSets: t('mrNoSets'), proj: t('mrProj'), page: t('rpPage'), chartNote: t('mrNoteNoLimit') + ' (' + u + ')' },
       proj: null,
       kpi: [[t('mrSets'), String(m.rows.length)], [t('mrTested'), String(m.tested)], [t('mrFail'), String(m.fails)], [t('mrAvg28') + ' ' + u, m.avg28 != null ? fmtStrength(m.avg28) : '-']],
