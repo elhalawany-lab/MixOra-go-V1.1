@@ -94,13 +94,13 @@ bdi{unicode-bidi:isolate}
 .report-doc th{background:#eaf0f8;color:#12263f}
 .report-doc .rep-res thead th{background:#1b4f9c;color:#fff;border-color:#1b4f9c}
 .report-doc .rep-res th,.report-doc .rep-res td,.report-doc .rep-avg th,.report-doc .rep-avg td{padding:4px 2px;font-size:11px}.report-doc .rep-res td:first-child{font-size:10.5px}
-.rep-head{direction:ltr;display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:2.5px solid #1b4f9c;padding-bottom:10px;margin-bottom:6px}
+.rep-head{direction:ltr;display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:2.5px solid #1b4f9c;padding-bottom:14px;margin-bottom:10px}
 .rep-tt{text-align:start;direction:inherit}
 html[dir=rtl] .rep-tt{direction:rtl;text-align:right}
 html[dir=ltr] .rep-tt{direction:ltr;text-align:right}
 .rep-logo{max-height:56px;max-width:45%;display:block}
 .rep-title{font-weight:800;font-size:16px;color:#12263f}
-.rep-meta{color:#555;font-size:12px;margin-top:3px}
+.rep-meta{color:#555;font-size:12px;margin-top:6px}
 .rep-h{font-size:13px;margin:14px 0 6px;color:#12263f;border-inline-start:4px solid #1b4f9c;padding-inline-start:7px}
 .rep-note{color:#666;font-size:11.5px;margin-top:5px}
 .rep-fail{color:#aa1e1e;font-weight:800;margin-top:8px}
@@ -133,4 +133,16 @@ ul.wz{margin:6px 0 12px;padding-inline-start:20px;line-height:1.9;font-size:14px
   tr{break-inside:avoid}
 }
 
-.rep-co{font-size:12.5px;font-weight:700;color:#1b4f9c;margin-bottom:2px}
+.rep-co{font-size:12.5px;font-weight:700;color:#1b4f9c;margin-bottom:8px}
+#topbar .top-actions{display:flex;gap:8px;align-items:center}
+.upd-btn{width:auto;padding:0 12px;display:inline-flex;align-items:center;gap:6px;font-size:14px;white-space:nowrap}
+.upd-ic{display:inline-block;font-size:18px;line-height:1}
+.upd-btn.busy .upd-ic{animation:updspin 0.9s linear infinite}
+@keyframes updspin{to{transform:rotate(360deg)}}
+@media print{
+  body:has(.report-doc) #main,body:has(.report-doc) #topbar,body:has(.report-doc) #bottomnav,body:has(.report-doc) #updBar{display:none !important}
+  body:has(.report-doc) .modal-ov{position:static;display:block;inset:auto;background:none !important}
+  body:has(.report-doc) .modal-box{max-height:none !important;overflow:visible !important;box-shadow:none !important;border-radius:0 !important;padding:0 !important;max-width:none !important;width:auto !important;background:#fff !important}
+  .report-doc,.report-doc *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .report-doc{background:#fff !important;color:#1a1a1a !important}
+}
