@@ -944,6 +944,7 @@ function applyShell() {
   $('#brandName').textContent = S.brandTitle;
   $('#brandSub').textContent = S.brandSub;
   $('#langBtn').textContent = S.lang === 'ar' ? 'EN' : 'ع';
+  { const ut = document.getElementById('updBtnT'); if (ut) ut.textContent = S.lang === 'ar' ? 'تحديث' : 'Update'; }
   renderNav();
 }
 function renderNav() {
@@ -2261,7 +2262,7 @@ function showConflicts(conflicts, stats) {
 }
 
 // ---------- app version + update flow ----------
-const APP_VERSION = 'v2.3.6';
+const APP_VERSION = 'v2.3.7';
 function showUpdateBanner() {
   if (document.getElementById('updBar')) return;
   const ar = S.lang !== 'en', d = document.createElement('div');
@@ -2274,7 +2275,7 @@ function showUpdateBanner() {
 async function setupUpdates() {
   if (!('serviceWorker' in navigator)) return;
   const hadController = !!navigator.serviceWorker.controller;
-  navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadController) showUpdateBanner(); });
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (window.__forceUpd) { if (!window.__reloading) { window.__reloading = true; location.reload(); } return; } if (hadController) showUpdateBanner(); });
   try {
     const reg = await navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' });
     const chk = () => { try { reg.update().catch(() => {}); } catch (e) {} };
@@ -2282,6 +2283,29 @@ async function setupUpdates() {
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') chk(); });
     window.addEventListener('focus', chk);
   } catch (e) {}
+}
+
+async function forceUpdate() {
+  const btn = document.getElementById('updBtn'); if (!btn || btn.classList.contains('busy')) return;
+  const ar = S.lang !== 'en', sleep = ms => new Promise(r => setTimeout(r, ms));
+  btn.classList.add('busy'); window.__forceUpd = true; toast(ar ? 'بدوّر على آخر نسخة...' : 'Checking for the latest version...');
+  const done = msg => { btn.classList.remove('busy'); window.__forceUpd = false; if (msg) toast(msg); };
+  try {
+    if (!navigator.onLine) { done(ar ? 'مفيش إنترنت دلوقتي' : 'You are offline'); return; }
+    let reg = null;
+    if ('serviceWorker' in navigator) { try { reg = await navigator.serviceWorker.getRegistration(); if (reg) await reg.update(); } catch (e) {} }
+    let live = null;
+    try { const tx = await (await fetch('app.js?nocache=' + Date.now(), { cache: 'no-store' })).text(); const m = tx.match(/APP_VERSION = '([^']+)'/); live = m && m[1]; } catch (e) {}
+    const newer = live && live !== APP_VERSION;
+    if (!newer && !(reg && (reg.installing || reg.waiting))) { done((ar ? 'أنت على آخر نسخة ' : 'You are on the latest version ') + APP_VERSION); return; }
+    toast(ar ? 'لقيت نسخة جديدة، بحدّث...' : 'New version found, updating...');
+    if (reg && reg.waiting) { try { reg.waiting.postMessage({ type: 'SKIP_WAITING' }); } catch (e) {} }
+    // wait for the new worker to take control (controllerchange reloads); fall back to a clean reset
+    await sleep(6000);
+    if (window.__reloading) return;
+    try { if (reg) await reg.unregister(); const ks = await caches.keys(); await Promise.all(ks.map(k => caches.delete(k))); } catch (e) {}
+    window.__reloading = true; location.reload();
+  } catch (e) { done(ar ? 'ماقدرتش أتأكد من التحديث، جرب تاني' : 'Could not check for updates, try again'); }
 }
 
 // ---------- boot ----------
@@ -2292,6 +2316,7 @@ async function boot() {
   applyShell();
   $('#themeBtn').onclick = () => { S.theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; saveSettings(); applyShell(); };
   $('#langBtn').onclick = () => { S.lang = S.lang === 'ar' ? 'en' : 'ar'; saveSettings(); applyShell(); render(); };
+  const ub = $('#updBtn'); if (ub) ub.onclick = forceUpdate;
   setupUpdates();
   await render();
   notifyIfDue();
