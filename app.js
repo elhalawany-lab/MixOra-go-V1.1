@@ -9,6 +9,7 @@ const BACKUP_FILE_APP = 'mixora-backup', BACKUP_FILE_VER = 1;
 const TABLES = ['mixes', 'sets', 'specimens']; // synced with the desktop app
 const LOCAL_TABLES = ['ncrs', 'equipment', 'receiving', 'pours', 'plants', 'moisture']; // phone-local only, never synced
 const ECP_DEFAULTS = { singleTestMinRatio: 0.90, movingAvgCount: 3, movingAvgMinRatio: 0.95, outlierRatio: 0.85, minSpecimens: 2 };
+const LEGACY_CID = 'c0';
 const SET_DEFAULTS = {
   lang: 'ar', theme: 'auto', strengthUnit: 'kgcm2', loadUnit: 'ton',
   brandTitle: 'MixOra CMD', brandSub: 'QC', accent: '#4f46e5', accent2: '#06b6d4',
@@ -16,12 +17,21 @@ const SET_DEFAULTS = {
   unitsSet: false, backupDays: 0, lastBackupAt: 0, notifOn: false, lastNotifDay: '', ecpUserSet: false, mixerM3: 0.5, sieveBalanceLimit: null,
   matSG: { cement: 3.15, sand: 2.65, g1: 2.68, g2: 2.68, admix: 1.1 }, matSGEst: true,
   aggAbs: { sand: 1.5, g1: 1.0, g2: 1.0 }, aggAbsEst: true, moistureStaleHours: 4,
-  defAges: '7,28', specShape: 'cube150', specFactor: 1.0, defaultPlantId: null, seededV2: false
+  defAges: '7,28', specShape: 'cube150', specFactor: 1.0, defaultPlantId: null, seededV2: false, companies: null, activeCompany: null
 };
 
 // ---------- settings (localStorage) ----------
 let S = loadSettings();
-function repLogo() { return S.logo || (S.logoOff ? null : (window.MX_LOGO_DEFAULT || null)); }
+// ---------- companies (v2.9): records without company_id belong to the first company 'c0' (no rewrite of old data) ----------
+function cidOf(r) { return (r && r.company_id) || LEGACY_CID; }
+function companyById(id) { return ((S && S.companies) || []).find(c => c.id === id) || null; }
+function activeCompany() { return companyById(S.activeCompany) || (S.companies && S.companies[0]) || { id: LEGACY_CID, name: '' }; }
+function ensureCompanies(s) {
+  if (!Array.isArray(s.companies) || !s.companies.length) s.companies = [{ id: LEGACY_CID, name: s.company != null ? s.company : (s.lang === 'en' ? 'Madkour Ready Mix' : 'شركة مدكور للخرسانة الجاهزة') }];
+  if (!s.companies.some(c => c.id === s.activeCompany)) s.activeCompany = s.companies[0].id;
+  return s;
+}
+function repLogo() { const c = activeCompany(); if (c.id !== LEGACY_CID) return c.logo || null; return S.logo || (S.logoOff ? null : (window.MX_LOGO_DEFAULT || null)); }
 function sigSlotIdx() { return S.sigSlot != null ? S.sigSlot : 0; }
 function loadSigImg() {
   return new Promise(res => { if (!S.sig) return res(null); const im = new Image(); im.onload = () => res({ dataUrl: S.sig, w: im.naturalWidth || 1, h: im.naturalHeight || 1 }); im.onerror = () => res(null); im.src = S.sig; });
@@ -77,14 +87,15 @@ async function deliverPdf(pdf, name, text, mode) {
   try { window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank'); } catch (e) {}
   toast(t('waAttach'));
 }
-function repCompany() { return S.company != null ? S.company : (S.lang === 'en' ? 'Madkour Ready Mix' : 'شركة مدكور للخرسانة الجاهزة'); }
+function repCompany() { const c = activeCompany(); return c.name != null && c.name !== '' ? c.name : (c.id === LEGACY_CID && S.company != null ? S.company : ''); }
+function setActiveCompanyName(n) { const c = activeCompany(); c.name = n; if (c.id === LEGACY_CID) S.company = n; }
 function mergeSettings(raw) {
   raw = raw || {};
-  return Object.assign({}, SET_DEFAULTS, raw, {
+  return ensureCompanies(Object.assign({}, SET_DEFAULTS, raw, {
     ecp: Object.assign({}, ECP_DEFAULTS, raw.ecp || {}),
     matSG: Object.assign({}, SET_DEFAULTS.matSG, raw.matSG || {}),
     aggAbs: Object.assign({}, SET_DEFAULTS.aggAbs, raw.aggAbs || {})
-  });
+  }));
 }
 function loadSettings() {
   try { const raw = JSON.parse(localStorage.getItem('mixora-go-settings') || '{}');
@@ -92,7 +103,7 @@ function loadSettings() {
     // installs from before the units gate already had units chosen - grandfather them as set
     if (raw.unitsSet == null && (raw.strengthUnit != null || raw.loadUnit != null)) merged.unitsSet = true;
     return merged;
-  } catch (e) { return Object.assign({}, SET_DEFAULTS); }
+  } catch (e) { return ensureCompanies(Object.assign({}, SET_DEFAULTS)); }
 }
 function saveSettings() { localStorage.setItem('mixora-go-settings', JSON.stringify(S)); }
 
@@ -525,8 +536,12 @@ function tx(store, mode, fn) {
     t2.onerror = () => rej(t2.error);
   });
 }
-const dbAll = store => new Promise((res, rej) => { const rq = _db.transaction(store).objectStore(store).getAll(); rq.onsuccess = () => res(rq.result || []); rq.onerror = () => rej(rq.error); });
-const dbPut = (store, rec) => new Promise((res, rej) => { const t2 = _db.transaction(store, 'readwrite'); t2.objectStore(store).put(rec); t2.oncomplete = () => res(rec); t2.onerror = () => rej(t2.error); });
+const dbAllRaw = store => new Promise((res, rej) => { const rq = _db.transaction(store).objectStore(store).getAll(); rq.onsuccess = () => res(rq.result || []); rq.onerror = () => rej(rq.error); });
+// scoped read: only the active company's records (legacy records without company_id count as the first company)
+const dbAll = store => dbAllRaw(store).then(rows => rows.filter(r => cidOf(r) === S.activeCompany));
+// scoped write: new records get the active company; imports use dbPutRaw and keep whatever the file says
+const dbPut = (store, rec) => { if (rec && typeof rec === 'object' && rec.company_id == null) rec.company_id = S.activeCompany; return dbPutRaw(store, rec); };
+const dbPutRaw = (store, rec) => new Promise((res, rej) => { const t2 = _db.transaction(store, 'readwrite'); t2.objectStore(store).put(rec); t2.oncomplete = () => res(rec); t2.onerror = () => rej(t2.error); });
 const dbDel = (store, id) => new Promise((res, rej) => { const t2 = _db.transaction(store, 'readwrite'); t2.objectStore(store).delete(id); t2.oncomplete = () => res(); t2.onerror = () => rej(t2.error); });
 
 // ---------- toast + modal ----------
@@ -1708,7 +1723,7 @@ async function renderMore(main) {
   html += '<div class="card"><h2>' + t('sync') + '</h2><div class="note">' + t('importQ') + '</div>'
     + '<div class="row-actions"><button class="btn" id="syExport">' + t('export') + '</button><button class="btn sec" id="syImportBtn">' + t('import') + '</button><button class="btn sec" id="syExcel">' + t('excelExport') + '</button></div>'
     + '<input type="file" id="syFile" accept=".json,application/json" style="display:none"></div>';
-  const cnt = {}; for (const n of ALL_TABLES) cnt[n] = (await dbAll(n)).length;
+  const cnt = {}; for (const n of ALL_TABLES) cnt[n] = (await dbAllRaw(n)).length;
   const cntTxt = ALL_TABLES.map(n => n + ' ' + cnt[n]).join(' · ');
   const lastBk = S.lastBackupAt ? new Date(S.lastBackupAt).toISOString().slice(0, 10) : t('bkNever');
   html += '<div class="card"><h2>' + t('bkTitle') + '</h2><div class="note">' + t('bkNote') + '</div>'
@@ -1920,7 +1935,7 @@ async function renderMore(main) {
       const cv = document.createElement('canvas');
       cv.width = Math.round(img.width * sc); cv.height = Math.round(img.height * sc);
       cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
-      S.logo = cv.toDataURL('image/png'); delete S.logoOff;
+      { const lg = cv.toDataURL('image/png'); if (activeCompany().id === LEGACY_CID) { S.logo = lg; delete S.logoOff; } else activeCompany().logo = lg; }
       saveSettings(); toast(t('logoSaved')); render();
       URL.revokeObjectURL(img.src);
     };
@@ -1937,7 +1952,7 @@ async function renderMore(main) {
   };
   const sc2 = $('#sigClear'); if (sc2) sc2.onclick = () => { delete S.sig; saveSettings(); render(); };
   $('#sigSlot').onchange = e => { S.sigSlot = +e.target.value; saveSettings(); };
-  const lc = $('#logoClear'); if (lc) lc.onclick = () => { delete S.logo; S.logoOff = true; saveSettings(); render(); };
+  const lc = $('#logoClear'); if (lc) lc.onclick = () => { if (activeCompany().id === LEGACY_CID) { delete S.logo; S.logoOff = true; } else delete activeCompany().logo; saveSettings(); render(); };
   $('#stVerifBtn').onclick = () => {
     if (S.verification === 'verified') { confirmDlg(t('unverifyQ')).then(ok => { if (ok) { S.verification = 'unverified'; delete S.verificationAt; delete S.verificationNote; saveSettings(); render(); } }); return; }
     const vb = openModal('<h3>' + t('verifyBtn') + '</h3><div class="msg warn">' + t('verifyGateMsg') + '</div>'
@@ -1954,7 +1969,7 @@ async function renderMore(main) {
   $('#stSave').onclick = () => {
     S.lang = $('#stLang').value; S.theme = $('#stTheme').value;
     S.strengthUnit = $('#stSU').value; S.loadUnit = $('#stLU').value;
-    S.brandTitle = $('#stBrand').value.trim() || 'MixOra CMD'; S.brandSub = $('#stBrandSub').value.trim(); S.company = $('#stCompany').value.trim();
+    S.brandTitle = $('#stBrand').value.trim() || 'MixOra CMD'; S.brandSub = $('#stBrandSub').value.trim(); setActiveCompanyName($('#stCompany').value.trim());
     S.accent = $('#stAccent').value || '#4f46e5';
     const ecpIn = { singleTestMinRatio: parseNumStrict($('#ecS').value), movingAvgCount: parseNumStrict($('#ecC').value), movingAvgMinRatio: parseNumStrict($('#ecM').value), outlierRatio: parseNumStrict($('#ecO').value), minSpecimens: parseNumStrict($('#ecN').value) };
     const m3r = parseNumStrict($('#ecM3').value);
@@ -2209,7 +2224,7 @@ async function excelExport() {
 const ALL_TABLES = TABLES.concat(LOCAL_TABLES);
 async function fullBackupPayload(note) {
   const tables = {};
-  for (const name of ALL_TABLES) tables[name] = await dbAll(name);
+  for (const name of ALL_TABLES) tables[name] = await dbAllRaw(name);
   const p = { app: BACKUP_FILE_APP, version: BACKUP_FILE_VER, exported_at: nowIso(), tables, settings: Object.assign({}, S) };
   if (note) p.note = note;
   return p;
@@ -2233,7 +2248,7 @@ function dueSummary(due) {
 async function notifyIfDue() {
   if (!S.notifOn || !('Notification' in window) || Notification.permission !== 'granted') return;
   if (S.lastNotifDay === todayStr()) return;
-  const [sets, specs] = await Promise.all([dbAll('sets'), dbAll('specimens')]);
+  const [sets, specs] = await Promise.all([dbAllRaw('sets'), dbAllRaw('specimens')]);
   const { due } = dueLists(sets, specs);
   const parts = [];
   if (due.length) parts.push(due.length + ' ' + t('ntDueBody'));
@@ -2258,7 +2273,7 @@ async function toggleNotifications() {
 // ---------- sync engine ----------
 async function syncExport() {
   const tables = {};
-  for (const name of TABLES) tables[name] = await dbAll(name);
+  for (const name of TABLES) tables[name] = await dbAllRaw(name);
   const payload = { app: SYNC_FILE_APP, version: SYNC_FILE_VER, exported_at: nowIso(), tables };
   downloadJson(payload, 'mixora-sync-' + todayStr() + '.json');
   toast(t('saved'));
@@ -2271,7 +2286,7 @@ function downloadJson(obj, fname) {
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
 }
 function sameContent(a, b) {
-  const strip = r => { const c = Object.assign({}, r); delete c.updated_at; return JSON.stringify(Object.keys(c).sort().map(k => [k, c[k]])); };
+  const strip = r => { const c = Object.assign({}, r); delete c.updated_at; if (!c.company_id || c.company_id === LEGACY_CID) delete c.company_id; return JSON.stringify(Object.keys(c).sort().map(k => [k, c[k]])); };
   return strip(a) === strip(b);
 }
 async function syncImport(file) {
@@ -2290,22 +2305,25 @@ async function syncImport(file) {
   // 2) merge: newer updated_at wins; both changed since lastSyncAt + different content => conflict
   const conflicts = []; let added = 0, updated = 0, skipped = 0;
   for (const name of TBL) {
-    const localRows = await dbAll(name), localMap = {};
+    const localRows = await dbAllRaw(name), localMap = {};
     localRows.forEach(r => localMap[r.id] = r);
     for (const inc of (data.tables[name] || [])) {
       if (!inc || !inc.id) continue;
       const loc = localMap[inc.id];
-      if (!loc) { await dbPut(name, inc); added++; continue; }
+      if (!loc) { await dbPutRaw(name, inc); added++; continue; }
       const lt = Date.parse(loc.updated_at || 0) || 0, it = Date.parse(inc.updated_at || 0) || 0;
       if (sameContent(loc, inc)) { skipped++; continue; }
       if (lt > S.lastSyncAt && it > S.lastSyncAt) { conflicts.push({ table: name, local: loc, incoming: inc }); continue; }
-      if (it > lt) { await dbPut(name, inc); updated++; } else skipped++;
+      if (it > lt) { await dbPutRaw(name, inc); updated++; } else skipped++;
     }
   }
   if (isFull && data.settings && typeof data.settings === 'object') {
-    const keepBackup = S.lastBackupAt;
+    const keepBackup = S.lastBackupAt, keepCos = (S.companies || []).slice(), keepActive = S.activeCompany;
     S = mergeSettings(data.settings);
     S.lastBackupAt = keepBackup;
+    // companies are never lost by a restore: union by id, keep the one in use
+    keepCos.forEach(c => { if (!S.companies.some(x => x.id === c.id)) S.companies.push(c); });
+    if (S.companies.some(c => c.id === keepActive)) S.activeCompany = keepActive;
     saveSettings(); applyShell();
     toast(t('bkSettingsApplied'));
   }
@@ -2329,13 +2347,13 @@ function showConflicts(conflicts, stats) {
     $$('[data-i="' + i + '"]', box).forEach(x => { x.style.outline = x.dataset.pick === conflicts[i].pick ? '2px solid var(--accent)' : 'none'; });
   });
   $('#cfApply', box).onclick = async () => {
-    for (const c of conflicts) if (c.pick === 'incoming') await dbPut(c.table, c.incoming);
+    for (const c of conflicts) if (c.pick === 'incoming') await dbPutRaw(c.table, c.incoming);
     closeModal(); toast(t('importedOk') + ' (+' + stats.added + ' ↑' + (stats.updated + conflicts.length) + ')'); render();
   };
 }
 
 // ---------- app version + update flow ----------
-const APP_VERSION = 'v2.8.1';
+const APP_VERSION = 'v2.9.0';
 function showUpdateBanner() {
   if (document.getElementById('updBar')) return;
   const ar = S.lang !== 'en', d = document.createElement('div');
