@@ -250,7 +250,7 @@
   async function renderSuggest(main) {
     const { groups, noCement, mixes: allMixes } = await gather();
     let html = '<div class="row-actions" style="margin:0 0 10px"><button class="btn sec small" id="sgBack">' + L('رجوع للخلطات', 'Back to mixes') + '</button></div>'
-      + '<div class="card"><h2>' + L('اقتراح خلطة', 'Mix suggestion') + '</h2><div class="note" id="sgVer" dir="ltr" style="margin:0 0 6px">MixOra ' + (typeof APP_VERSION !== 'undefined' ? APP_VERSION : '') + '</div>'
+      + '<div class="card"><h2>' + L('اقتراح خلطة', 'Mix suggestion') + '</h2><div class="note" id="sgVer" dir="ltr" style="margin:0 0 6px">MixOra CMD ' + (typeof APP_VERSION !== 'undefined' ? APP_VERSION : '') + '</div>'
       + '<div class="note">' + L('اكتب كمية الأسمنت والمقاومة المطلوبة. التطبيق بيقارن الخلطات والصبّات المسجلة عندك بنتايج الكسر الفعلية على ٢٨ يوم، ويرتبها.', 'Enter cement content and required strength. The app ranks your recorded mixes by their actual 28-day cube results.') + '</div>'
       + '<div class="sg-in"><div><label>' + L('الأسمنت (كجم/م³)', 'Cement (kg/m³)') + '</label><input id="sgCem" type="number" inputmode="decimal" placeholder="350" value="' + esc(state.cement) + '"></div>'
       + '<div><label>' + L('المقاومة المطلوبة (كجم/سم²)', 'Required strength (kg/cm²)') + '</label><input id="sgTgt" type="number" inputmode="decimal" placeholder="300" value="' + esc(state.target) + '"></div></div>'
