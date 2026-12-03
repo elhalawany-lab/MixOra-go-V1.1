@@ -1,0 +1,227 @@
+/* MixOra v2.5: mix suggestion (اقتراح خلطة).
+   Input: cement content (kg/m3) + required 28-day strength (kg/cm2).
+   Ranks recorded mixes (and unlinked sets that state their cement content in the notes) by their ACTUAL 28-day cube results.
+   Read-only: no DB or settings changes. */
+'use strict';
+(function () {
+  const AR = () => (typeof S === 'undefined' || S.lang !== 'en');
+  const L = (a, e) => (AR() ? a : e);
+  const st = document.createElement('style');
+  st.textContent = [
+    '.sg-in{display:grid;grid-template-columns:1fr 1fr;gap:10px}',
+    '.sg-hero{border:2px solid var(--ok);border-radius:var(--r);padding:14px;margin-bottom:14px;background:var(--card)}',
+    '.sg-hero.warn{border-color:var(--warn)}.sg-hero.bad{border-color:var(--bad)}',
+    '.sg-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}',
+    '.sg-top h2{margin:0;font-size:18px}.sg-sub{font-size:12.5px;color:var(--mut);margin-top:2px}',
+    '.sg-kpi{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}',
+    '.sg-kpi div{background:var(--bg);border-radius:14px;padding:10px 6px;text-align:center}',
+    '.sg-kpi span{display:block;font-size:11.5px;color:var(--mut)}.sg-kpi b{font-size:22px}',
+    '.sg-bar{position:relative;height:16px;border-radius:9px;background:var(--line);margin:10px 0 4px;overflow:visible}',
+    '.sg-bar i{position:absolute;top:0;bottom:0;inset-inline-start:0;border-radius:9px;background:var(--ok)}',
+    '.sg-bar.warn i{background:var(--warn)}.sg-bar.bad i{background:var(--bad)}',
+    '.sg-bar u{position:absolute;top:-5px;bottom:-5px;width:3px;background:var(--ink);text-decoration:none;border-radius:2px}',
+    '.sg-bl{display:flex;justify-content:space-between;font-size:11px;color:var(--mut)}',
+    '.sg-cmp{overflow-x:auto;margin:6px 0 14px}.sg-cmp table{width:100%;border-collapse:collapse;font-size:13px;min-width:0;table-layout:fixed}',
+    '.sg-cmp th{background:var(--bg);padding:8px 4px;font-weight:700;font-size:12px;text-align:center}',
+    '.sg-cmp td{padding:9px 4px;text-align:center;border-top:1px solid var(--line)}.sg-cmp td:first-child{text-align:start;font-weight:700;width:38%;overflow-wrap:anywhere;font-size:12.5px}.sg-cmp th:first-child{width:38%}',
+    '.sg-cmp tr.best td{background:rgba(5,150,105,.09)}',
+    '.sg-rk{display:inline-block;min-width:22px;height:22px;line-height:22px;border-radius:50%;background:var(--accent);color:#fff;text-align:center;font-size:12px;margin-inline-end:6px}',
+    '.sg-cand{border:1px solid var(--line);border-radius:var(--r);padding:12px;margin-bottom:10px;background:var(--card)}',
+    '.sg-cand details{margin-top:8px;font-size:12.5px}.sg-cand summary{cursor:pointer;color:var(--accent);font-weight:600}',
+    '.sg-rcp{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;font-size:13px;margin-top:8px}.sg-rcp div{display:flex;justify-content:space-between;border-bottom:1px dashed var(--line);padding:3px 0}',
+    '.sg-rcp span{color:var(--mut)}',
+    '.sg-cost{margin-top:8px;padding:8px 10px;border-radius:12px;background:var(--bg);font-size:13.5px}'
+  ].join('\n');
+  document.head.appendChild(st);
+
+  const state = { cement: '', target: '' };
+  const CEM_RE = /(?:اسمنت|أسمنت|إسمنت|cement)\s*[:=]?\s*(\d{3})/i;
+  const CF = () => KGCM2_PER_MPA;
+  const sd = (a) => { if (a.length < 2) return null; const m = avg(a); return Math.sqrt(a.reduce((s, v) => s + (v - m) * (v - m), 0) / (a.length - 1)); };
+  const fx = (v, d) => (v == null || !isFinite(v) ? '-' : Number(v).toFixed(d == null ? 0 : d));
+  const sgn = (v) => (v == null ? '-' : (v > 0 ? '+' : '') + fx(v, 0));
+
+  async function gather() {
+    const [mixes, sets, specs] = await Promise.all([dbAll('mixes'), dbAll('sets'), dbAll('specimens')]);
+    const bySet = {}; specs.forEach(sp => { (bySet[sp.set_id] = bySet[sp.set_id] || []).push(sp); });
+    const mixById = {}; mixes.forEach(m => { mixById[m.id] = m; });
+    const groups = {}; const noCement = [];
+    const mk = (key, o) => (groups[key] = groups[key] || Object.assign({ key, sets: [], v28: [], v7: [], accept: { pass: 0, fail: 0, other: 0 } }, o));
+    mixes.forEach(m => { const c = parseFloat(m.cement_kg); mk('m:' + m.id, { mix: m, cement: isFinite(c) ? c : null, src: 'mix' }); });
+    sets.forEach(s => {
+      const sp = (bySet[s.id] || []).filter(x => x.strength_mpa != null && isFinite(x.strength_mpa));
+      let g = null;
+      if (s.mix_id && mixById[s.mix_id]) g = groups['m:' + s.mix_id];
+      else {
+        const m = CEM_RE.exec((s.label || '') + ' ' + (s.notes || ''));
+        if (m) { const c = parseInt(m[1], 10); g = mk('n:' + c, { mix: null, cement: c, src: 'notes' }); }
+      }
+      if (!g) { if (sp.some(x => x.age_days === 28)) noCement.push(s); return; }
+      g.sets.push(s);
+      const s28 = sp.filter(x => x.age_days === 28).map(x => x.strength_mpa * CF());
+      s28.forEach(v => g.v28.push(v));
+      s.__avg28 = s28.length ? avg(s28) : null;
+      sp.filter(x => x.age_days === 7).forEach(x => g.v7.push(x.strength_mpa * CF()));
+      if (g.mix) { const ev = evalSet(bySet[s.id] || [], g.mix); if (ev.status === 'pass') g.accept.pass++; else if (ev.status === 'fail') g.accept.fail++; else g.accept.other++; }
+    });
+    return { groups: Object.values(groups), noCement };
+  }
+
+  function analyse(g, target, cement) {
+    const n = g.v28.length, mean = n ? avg(g.v28) : null, s = n ? sd(g.v28) : null;
+    const fk = mean != null && s != null ? mean - 1.64 * s : null;
+    const setAvgs = g.sets.map(x => x.__avg28).filter(v => v != null);
+    g.n = n; g.mean = mean; g.sd = s; g.fk = fk; g.min = n ? Math.min.apply(null, g.v28) : null;
+    g.margin = mean != null ? mean - target : null; g.fkMargin = fk != null ? fk - target : null;
+    g.setsPass = setAvgs.filter(v => v >= target).length; g.setsN = setAvgs.length;
+    g.cubesPass = g.v28.filter(v => v >= target).length;
+    g.mean7 = g.v7.length ? avg(g.v7) : null;
+    g.cemDiff = g.cement != null ? g.cement - cement : null;
+    g.cemFit = g.cement == null ? 'na' : (Math.abs(g.cemDiff) <= cement * 0.05 ? 'match' : (g.cemDiff < 0 ? 'lower' : 'higher'));
+    if (!n) g.tier = 5;
+    else if (mean < target) g.tier = 4;
+    else if (n >= 3 && fk != null && fk >= target) g.tier = 1;
+    else g.tier = 2;
+    return g;
+  }
+  const TIER = {
+    1: () => ({ c: 'ok', t: L('موصى بها: تحقق الهدف بثقة', 'Recommended: meets target reliably') }),
+    2: () => ({ c: 'warn', t: L('تحقق بالمتوسط: الثقة أو العينات محدودة', 'Meets on average: limited margin or few cubes') }),
+    4: () => ({ c: 'bad', t: L('لا تحقق الهدف', 'Below target') }),
+    5: () => ({ c: 'mut', t: L('مفيش نتايج ٢٨ يوم', 'No 28-day results') })
+  };
+
+  function barHtml(g, target) {
+    if (g.mean == null) return '';
+    const mx = Math.max(g.mean, target) * 1.18, w = Math.min(100, g.mean / mx * 100), tp = Math.min(100, target / mx * 100);
+    const cls = g.mean >= target ? (g.tier <= 2 ? '' : 'warn') : 'bad';
+    return '<div class="sg-bar ' + cls + '"><i style="width:' + w.toFixed(1) + '%"></i><u style="inset-inline-start:' + tp.toFixed(1) + '%"></u></div>'
+      + '<div class="sg-bl"><span>0</span><span>' + L('الخط الأسود = الهدف ', 'Black line = target ') + fx(target) + '</span></div>';
+  }
+  function nameOf(g) {
+    if (g.mix) return g.mix.name;
+    return L('أسمنت ' + g.cement + ' كجم (صبّات غير مربوطة بخلطة)', 'Cement ' + g.cement + ' kg (sets not linked to a mix)');
+  }
+  function recipeHtml(m) {
+    if (!m) return '<div class="note" style="margin-top:8px">' + L('الخلطة دي مش مسجلة بمكوناتها. اربط الصبّات بخلطة من الخلطات عشان تظهر المكونات هنا.', 'No recorded recipe. Link these sets to a mix to see its components.') + '</div>';
+    const r = [[L('أسمنت', 'Cement'), m.cement_kg, 'kg'], [L('ماء', 'Water'), m.water_l, 'L'], ['w/c', m.wc, ''], [L('رمل', 'Sand'), m.sand_kg, 'kg'], [L('سن 1', 'Gravel 1'), m.gravel1_kg, 'kg'], [L('سن 2', 'Gravel 2'), m.gravel2_kg, 'kg'], [L('إضافة', 'Admixture'), m.admixture_ml, 'L']];
+    return '<div class="sg-rcp">' + r.filter(x => x[1] != null && x[1] !== '').map(x => '<div><span>' + x[0] + '</span><b>' + bdiLtr(x[1] + (x[2] ? ' ' + x[2] : '')) + '</b></div>').join('') + '</div>'
+      + (m.unconfirmed ? '<div class="note" style="margin-top:6px">' + L('تنبيه: خلطة تجريبية غير معتمدة.', 'Note: draft mix, not approved.') + '</div>' : '');
+  }
+  function costOf(g) {
+    const C = S.costs || {};
+    if (!g.mix) return { v: null, why: 'norecipe' };
+    const mc = mixCost(g.mix, C);
+    if (!mc.lines.length) return { v: null, why: 'norecipe' };
+    if (!mc.complete) return { v: null, why: 'noprice' };
+    return { v: mc.total + (C.extra != null && isFinite(C.extra) ? C.extra : 0), why: '' };
+  }
+  function costTxt(g) {
+    const c = costOf(g), cur = (S.costs && S.costs.currency) || '';
+    return c.v != null ? bdiLtr(fx(c.v) + ' ' + cur) : '-';
+  }
+  function costLine(g) {
+    const c = costOf(g), cur = (S.costs && S.costs.currency) || '';
+    return '<div class="sg-cost noprint">' + L('التكلفة / م³: ', 'Cost / m³: ') + (c.v != null ? '<b>' + bdiLtr(fx(c.v) + ' ' + cur) + '</b>' : '<span style="color:var(--mut)">' + (c.why === 'noprice' ? L('أسعار ناقصة، اكتبها في كارت الأسعار فوق', 'prices missing, enter them in the prices card above') : L('مفيش مكونات مسجلة للخلطة دي', 'no recipe recorded for this mix')) + '</span>') + '</div>';
+  }
+  const PRICE_FIELDS = [['cement', 'costCement'], ['water', 'costWater'], ['sand', 'costSand'], ['gravel1', 'costG1'], ['gravel2', 'costG2'], ['admix', 'costAdmix'], ['extra', 'costExtra']];
+  function priceCard() {
+    const C = S.costs || {};
+    return '<div class="card noprint"><details id="sgPr"' + (Object.keys(C).filter(k => k !== 'currency' && k !== 'updated' && C[k] != null).length ? '' : ' open') + '><summary style="cursor:pointer;font-weight:700;color:var(--accent)">' + L('أسعار الخامات (بتتحفظ على الجهاز وتحسب تكلفة م³)', 'Material prices (saved on device, used for cost per m³)') + '</summary>'
+      + '<div class="note" style="margin:6px 0">' + L('اكتب أسعار مورديك إنت. التطبيق مش بيحط أي سعر من عنده.', 'Enter your own suppliers\' prices. The app puts in no default price.') + '</div>'
+      + '<label>' + t('costCur') + '</label><input id="sgP_cur" value="' + esc(C.currency || '') + '">'
+      + PRICE_FIELDS.map(f => '<label>' + t(f[1]) + '</label><input id="sgP_' + f[0] + '" type="number" inputmode="decimal" value="' + (C[f[0]] != null ? esc(String(C[f[0]])) : '') + '">').join('')
+      + '<div class="row-actions" style="margin-top:10px"><button class="btn" id="sgPSave">' + t('save') + '</button></div></details></div>';
+  }
+  function metrics(g, target) {
+    const accept = g.mix ? (g.accept.pass + g.accept.fail ? L('قبول: ' + g.accept.pass + ' من ' + (g.accept.pass + g.accept.fail) + ' صبّات', 'Acceptance: ' + g.accept.pass + ' of ' + (g.accept.pass + g.accept.fail) + ' sets') : '') : '';
+    return '<div class="sg-kpi"><div><span>' + L('متوسط ٢٨ يوم', '28d mean') + '</span><b>' + bdiLtr(fx(g.mean)) + '</b></div>'
+      + '<div><span>' + L('الهامش عن الهدف', 'Margin') + '</span><b style="color:' + (g.margin >= 0 ? 'var(--ok)' : 'var(--bad)') + '">' + bdiLtr(sgn(g.margin)) + '</b></div>'
+      + '<div><span>' + L('المقاومة المميزة', 'Characteristic') + '</span><b>' + bdiLtr(fx(g.fk)) + '</b></div></div>'
+      + barHtml(g, target)
+      + '<div class="note" style="margin-top:6px">' + L('عدد المكعبات ٢٨ يوم: ', '28d cubes: ') + bdiLtr(g.n) + ' · ' + L('صبّات: ', 'sets: ') + bdiLtr(g.setsN)
+      + ' · ' + L('المكعبات فوق الهدف: ', 'cubes at/above target: ') + bdiLtr(g.cubesPass + '/' + g.n)
+      + (g.sd != null ? ' · SD ' + bdiLtr(fx(g.sd, 1)) : '') + (g.min != null ? ' · ' + L('أقل مكعب ', 'lowest ') + bdiLtr(fx(g.min)) : '')
+      + (accept ? ' · ' + accept : '') + '</div>' + costLine(g);
+  }
+
+  async function renderSuggest(main) {
+    const { groups, noCement } = await gather();
+    let html = '<div class="row-actions" style="margin:0 0 10px"><button class="btn sec small" id="sgBack">' + L('رجوع للخلطات', 'Back to mixes') + '</button></div>'
+      + '<div class="card"><h2>' + L('اقتراح خلطة', 'Mix suggestion') + '</h2>'
+      + '<div class="note">' + L('اكتب كمية الأسمنت والمقاومة المطلوبة. التطبيق بيقارن الخلطات والصبّات المسجلة عندك بنتايج الكسر الفعلية على ٢٨ يوم، ويرتبها.', 'Enter cement content and required strength. The app ranks your recorded mixes by their actual 28-day cube results.') + '</div>'
+      + '<div class="sg-in"><div><label>' + L('الأسمنت (كجم/م³)', 'Cement (kg/m³)') + '</label><input id="sgCem" type="number" inputmode="decimal" placeholder="350" value="' + esc(state.cement) + '"></div>'
+      + '<div><label>' + L('المقاومة المطلوبة (كجم/سم²)', 'Required strength (kg/cm²)') + '</label><input id="sgTgt" type="number" inputmode="decimal" placeholder="300" value="' + esc(state.target) + '"></div></div>'
+      + '<div class="row-actions" style="margin-top:12px"><button class="btn" id="sgGo">' + L('اقترح الخلطة', 'Suggest') + '</button></div></div>' + priceCard() + '<div id="sgOut"></div>';
+    main.innerHTML = html;
+    $('#sgBack').onclick = () => go('mixes');
+    $('#sgPSave').onclick = () => {
+      const nc = Object.assign({}, S.costs || {}); nc.currency = $('#sgP_cur').value.trim();
+      PRICE_FIELDS.forEach(f => { const raw = $('#sgP_' + f[0]).value; if (raw === '') delete nc[f[0]]; else { const v = parseFloat(raw); if (isFinite(v) && v >= 0) nc[f[0]] = v; } });
+      nc.updated = todayStr(); S.costs = nc; saveSettings(); toast(t('saved')); renderSuggest(main);
+    };
+    const out = $('#sgOut');
+    const run = () => {
+      const cement = parseFloat($('#sgCem').value), target = parseFloat($('#sgTgt').value);
+      state.cement = $('#sgCem').value; state.target = $('#sgTgt').value;
+      if (!(cement > 0) || !(target > 0)) { out.innerHTML = '<div class="msg warn">' + L('اكتب الأسمنت والمقاومة المطلوبة بأرقام.', 'Enter both numbers.') + '</div>'; return; }
+      const all = groups.map(g => analyse(g, target, cement)).filter(g => g.cement != null);
+      const list = all.filter(g => Math.abs(g.cement - cement) < 0.001); // exact cement content only
+      const withData = list.filter(g => g.n > 0).sort((a, b) => a.tier - b.tier || (a.tier === 4 ? b.mean - a.mean : (b.fkMargin == null ? -1 : (a.fkMargin == null ? 1 : b.fkMargin - a.fkMargin))));
+      const noData = list.filter(g => g.n === 0);
+      const others = {}; all.forEach(g => { if (Math.abs(g.cement - cement) >= 0.001) { const o = others[g.cement] = others[g.cement] || { cement: g.cement, cubes: 0, items: 0 }; o.cubes += g.n; o.items += 1; } });
+      let h = '';
+      if (!withData.length) {
+        h += '<div class="msg warn"><b>' + (list.length ? L('فيه خلطات بأسمنت ' + fx(cement) + ' بالظبط لكن مفيش عليها كسر ٢٨ يوم، فمش قادر أرتبها.', 'Mixes with exactly ' + fx(cement) + ' kg cement exist but have no 28-day results, so they cannot be ranked.') : L('مفيش خلطة ولا صبّة مسجلة بأسمنت ' + fx(cement) + ' كجم بالظبط. اتقارن بالمطابق بس.', 'No recorded mix or set has exactly ' + fx(cement) + ' kg cement. Only exact matches are compared.')) + '</b><div style="margin-top:6px">'
+          + L('الناقص: نتايج كسر ٢٨ يوم لخلطة أسمنتها ' + fx(cement) + ' كجم (والأفضل ٣ مكعبات ٢٨ يوم أو أكتر).', 'Missing: 28-day cube results for a mix with ' + fx(cement) + ' kg cement (3+ cubes at 28 days preferred).') + '</div></div>';
+        const ov = Object.values(others).sort((a, b) => a.cement - b.cement);
+        if (ov.length) h += '<div class="card"><h3 style="margin-top:0">' + L('الأسمنت المسجل عندك (للعلم، مش داخل المقارنة)', 'Cement contents you have (for reference, not compared)') + '</h3>' + ov.map(o => '<div class="list-item" style="padding:6px 0"><div class="li-main"><b>' + bdiLtr(fx(o.cement) + ' kg') + '</b><div class="li-sub">' + (o.cubes ? L('مكعبات ٢٨ يوم: ', '28d cubes: ') + bdiLtr(o.cubes) : L('مفيش كسر ٢٨ يوم', 'no 28d results')) + '</div></div></div>').join('') + '</div>';
+      }
+      else {
+        const best = withData[0], T = TIER[best.tier]();
+        h += '<div class="sg-hero ' + (T.c === 'ok' ? '' : T.c) + '"><div class="sg-top"><div><div class="sg-sub">' + L('الأفضل لطلبك: أسمنت ', 'Best for your request: cement ') + bdiLtr(fx(cement) + ' kg') + L(' ومقاومة ', ' and ') + bdiLtr(fx(target)) + '</div><h2>' + bdiAr(nameOf(best)) + '</h2>'
+          + '<div class="sg-sub">' + L('الأسمنت: ', 'Cement: ') + bdiLtr(fx(best.cement) + ' kg') + (best.src === 'notes' ? ' (' + L('من ملاحظات الصبّات', 'from set notes') + ')' : '') + ' · '
+          + L('مطابق للمطلوب بالظبط', 'exact match') + '</div></div>'
+          + '</div><div style="margin:8px 0 0"><span class="badge ' + T.c + '">' + T.t + '</span></div>'
+          + metrics(best, target) + recipeHtml(best.mix) + '<details style="margin-top:8px;font-size:12.5px"><summary style="cursor:pointer;color:var(--accent);font-weight:600">' + L('الصبّات اللي اتحسبت', 'Sets used') + ' (' + best.sets.length + ')</summary>' + best.sets.map(s => '<div style="padding:3px 0">' + bdiAr(s.label) + (s.__avg28 != null ? ' · ' + bdiLtr(fx(s.__avg28)) : ' · ' + L('بدون ٢٨ يوم', 'no 28d')) + '</div>').join('') + '</details>'
+          + (best.tier === 4 ? '<div class="msg warn" style="margin-top:8px">' + L('مفيش خلطة مثبتة بتحقق الهدف ده. دي أقرب واحدة، وناقصها ' + fx(-best.margin) + ' كجم/سم² في المتوسط. محتاج خلطة بأسمنت أعلى أو w/c أقل، وتتجرب وتتكسر.', 'No proven mix meets this target. This is the closest; it is short by ' + fx(-best.margin) + ' kg/cm² on average. It needs more cement or lower w/c, then trial cubes.') + '</div>' : '')
+          + '</div>';
+        h += '<h3 style="margin:6px 4px">' + L('مقارنة سريعة', 'Quick comparison') + '</h3><div class="card sg-cmp" style="padding:6px 8px"><table><thead><tr><th>' + L('الخلطة', 'Mix') + '</th><th>' + L('أسمنت', 'Cement') + '</th><th>' + L('متوسط ٢٨', '28d mean') + '</th><th>' + L('هامش', 'Margin') + '</th><th>' + L('مميزة', 'Char.') + '</th><th>' + L('تكلفة م³', 'Cost/m³') + '</th></tr></thead><tbody>'
+          + withData.map((g, i) => '<tr class="' + (i === 0 ? 'best' : '') + '"><td><span class="sg-rk">' + (i + 1) + '</span>' + bdiAr(g.mix ? g.mix.name.replace(/\s*\(تجريبية\)/, '') : L('غير مربوطة ', 'unlinked ') + g.cement) + '</td><td>' + bdiLtr(fx(g.cement)) + '</td><td>' + bdiLtr(fx(g.mean)) + '</td><td style="color:' + (g.margin >= 0 ? 'var(--ok)' : 'var(--bad)') + ';font-weight:700">' + bdiLtr(sgn(g.margin)) + '</td><td>' + bdiLtr(fx(g.fk)) + '</td><td>' + costTxt(g) + '</td></tr>').join('')
+          + '</tbody></table></div>';
+        if (withData.length > 1) {
+          h += '<h3 style="margin:6px 4px">' + L('التفاصيل لكل خيار', 'Details per option') + '</h3>';
+          withData.slice(1).forEach((g, i) => {
+            const T2 = TIER[g.tier]();
+            h += '<div class="sg-cand"><div class="sg-top"><div><b><span class="sg-rk">' + (i + 2) + '</span>' + bdiAr(nameOf(g)) + '</b><div class="sg-sub">' + L('الأسمنت: ', 'Cement: ') + bdiLtr(fx(g.cement) + ' kg') + (g.src === 'notes' ? ' (' + L('من الملاحظات', 'from notes') + ')' : '') + '</div></div></div><div style="margin:6px 0 0"><span class="badge ' + T2.c + '">' + T2.t + '</span></div>' + metrics(g, target)
+              + '<details><summary>' + L('الصبّات اللي اتحسبت', 'Sets used') + ' (' + g.sets.length + ')</summary>' + g.sets.map(s => '<div style="padding:3px 0">' + bdiAr(s.label) + (s.__avg28 != null ? ' · ' + bdiLtr(fx(s.__avg28)) : ' · ' + L('بدون ٢٨ يوم', 'no 28d')) + '</div>').join('') + '</details></div>';
+          });
+        }
+        h += '<div class="card"><h3 style="margin-top:0">' + L('إزاي بنرتّب', 'How it is ranked') + '</h3><div class="note">'
+          + L('١) المتوسط والهامش من نتايج ٢٨ يوم الفعلية بس، من غير أي تقدير. ٢) المقاومة المميزة = المتوسط − ١٫٦٤ × الانحراف المعياري (٥٪ فشل مسموح). لو أعلى من الهدف يبقى الخلطة بتحققه بثقة. ٣) «موصى بها» تحتاج ٣ مكعبات ٢٨ يوم على الأقل (نصف مكعبات صبّة الـ٦، والباقي ٧ يوم). ٤) الأسمنت لازم يطابق المطلوب بالظبط. أي خلطة بأسمنت تاني بتتستبعد تماماً. ٥) لو الصبّة مش مربوطة بخلطة، الأسمنت بيتقرا من ملاحظاتها ومكتوب كده.', '1) Mean and margin use real 28-day results only. 2) Characteristic = mean − 1.64 × SD (5% defects allowed); above target means reliable. 3) "Recommended" needs 3+ cubes at 28 days (half of a 6-cube pour; the rest are 7-day). 4) Cement must match the request exactly; any other cement content is excluded. 5) Unlinked sets take cement from their notes and are marked so.') + '</div></div>';
+      }
+      if (noData.length) h += '<div class="card"><h3 style="margin-top:0">' + L('خلطات بدون نتايج ٢٨ يوم (غير مقارَنة)', 'Mixes without 28-day results (not compared)') + '</h3>'
+        + noData.slice(0, 6).map(g => '<div class="list-item" style="padding:6px 0"><div class="li-main"><b>' + bdiAr(nameOf(g)) + '</b><div class="li-sub">' + L('أسمنت ', 'Cement ') + bdiLtr(fx(g.cement)) + (g.mean7 != null ? ' · ' + L('متوسط ٧ أيام ', '7d mean ') + bdiLtr(fx(g.mean7)) : '') + (g.mix && g.mix.wc ? ' · w/c ' + esc(g.mix.wc) : '') + '</div></div></div>').join('') + '</div>';
+      if (noCement.length) h += '<div class="msg info">' + L(noCement.length + ' صبّة ليها نتايج ٢٨ يوم لكن مش مربوطة بخلطة ومفيهاش كمية أسمنت في الملاحظات، فمش داخلة في المقارنة: ', noCement.length + ' sets have 28-day results but no mix and no cement in notes, so they are excluded: ') + noCement.slice(0, 4).map(s => bdiAr(s.label)).join('، ') + L('. اربطها بخلطة عشان تدخل.', '. Link them to a mix to include them.') + '</div>';
+      out.innerHTML = h;
+    };
+    $('#sgGo').onclick = run;
+    ['#sgCem', '#sgTgt'].forEach(sel => { $(sel).onkeydown = e => { if (e.key === 'Enter') run(); }; });
+    if (state.cement && state.target) run();
+  }
+  EXTRA_VIEWS.suggest = renderSuggest;
+  window.__mxSuggestRun = renderSuggest;
+
+  // entry points: button on top of the Mixes tab and a tile in More tools
+  const origMixes = renderMixes;
+  renderMixes = async function (main) {
+    await origMixes(main);
+    if (document.getElementById('mxSuggest')) return;
+    const first = main.firstElementChild;
+    const b = document.createElement('div');
+    b.className = 'row-actions'; b.style.margin = '0 0 12px';
+    b.innerHTML = '<button class="btn block" id="mxSuggest" style="background:linear-gradient(135deg,#059669,#06b6d4)">' + L('اقتراح خلطة: أسمنت + مقاومة مطلوبة', 'Suggest a mix: cement + required strength') + '</button>';
+    main.insertBefore(b, first);
+    document.getElementById('mxSuggest').onclick = () => go('suggest');
+  };
+})();
