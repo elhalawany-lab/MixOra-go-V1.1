@@ -234,11 +234,11 @@ function v21PdfBuild(JsPDF, d) {
   const NAVY = [18, 38, 63], BLUE = [27, 79, 156], BORDER = [185, 194, 207], PALE = [234, 240, 248], ZEBRA = [246, 248, 251];
   let y = TOP;
   const header = () => {
-    let h = d.company ? 17 : 16;
+    let h = d.company ? 21 : 16;
     if (d.logo && d.logo.dataUrl) { const r = d.logo.w / d.logo.h; let w = h * r, hh = h; if (w > 46) { w = 46; hh = w / r; } pdf.addImage(d.logo.dataUrl, 'PNG', rtl ? L : R - w, TOP, w, hh); }
-    if (d.company) txt(d.company, anchor, TOP + 3.6, { size: 9.5, bold: true, color: BLUE, align: al, dir });
-    txt(d.title, anchor, TOP + (d.company ? 9.8 : 7), { size: 16, bold: true, color: NAVY, align: al, dir });
-    txt(d.subtitle, anchor, TOP + (d.company ? 15.4 : 14), { size: 9.5, color: [85, 85, 85], align: al, dir });
+    if (d.company) txt(d.company, anchor, TOP + 3.4, { size: 9.5, bold: true, color: BLUE, align: al, dir });
+    txt(d.title, anchor, TOP + (d.company ? 12.4 : 7), { size: 16, bold: true, color: NAVY, align: al, dir });
+    txt(d.subtitle, anchor, TOP + (d.company ? 18.6 : 14), { size: 9.5, color: [85, 85, 85], align: al, dir });
     y = TOP + h + 3; pdf.setDrawColor.apply(pdf, BLUE); pdf.setLineWidth(0.7); pdf.line(L, y, R, y); y += 6;
   };
   const newPage = () => { pdf.addPage(); header(); };
