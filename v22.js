@@ -1,3 +1,4 @@
+/* MixOra CMD (c) 2026 Eng. Mahmoud Elhalawany (المهندس محمود الحلواني). All rights reserved. Proprietary software: copying, modification, redistribution, hosting or resale without written permission is prohibited. See LICENSE. */
 /* MixOra Go v2.2: QR camera scan, numpad crush entry, crush photos, reminders polish,
    English PDF buttons, mix comparison. Loaded after v21.js. No database schema change:
    photos are an extra field on the specimen record, label details live in settings. */
