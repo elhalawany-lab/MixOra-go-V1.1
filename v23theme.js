@@ -1,3 +1,4 @@
+/* MixOra CMD (c) 2026 Eng. Mahmoud Elhalawany (المهندس محمود الحلواني). All rights reserved. Proprietary software: copying, modification, redistribution, hosting or resale without written permission is prohibited. See LICENSE. */
 /* MixOra Go v2.3 theme: graphite + warm orange (no blue). Status colors stay green/orange/red/grey. */
 (function(){var s=document.createElement('style');s.textContent=
 'html{--accent:#e8691e!important;--accent2:#f59e0b!important;--grad:linear-gradient(135deg,#2b2e33,#454950)!important;--bg:#f2f1ee;--line:#e3e0da;--ink:#1f2226;--mut:#6b6f76;--info:#6b6f76;--shadow:0 6px 24px rgba(31,34,38,.09)}'
