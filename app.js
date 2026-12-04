@@ -1329,7 +1329,7 @@ async function reportView(set, mix, specs, ev, diags) {
   const autoDiag = diags.length ? diags.map(d => t(d)).join(' · ') : t('diagNone');
   const diagTxt = (set.diagnosis_text && set.diagnosis_text.trim()) ? set.diagnosis_text.trim() : (ev.status === 'fail' ? autoDiag : t('rpDiagDefault'));
   const box = openModal(
-    '<div class="report-doc"><div class="rep-head">' + (repLogo() ? '<img class="rep-logo" src="' + repLogo() + '" alt="">' : '<span></span>') + '<div class="rep-tt">' + (repCompany() ? '<div class="rep-co">' + esc(repCompany()) + '</div>' : '') + '<div class="rep-title">' + t('rpTitle') + '</div>'
+    '<div class="report-doc"><div class="rep-head"><div class="rep-lm">' + (repLogo() ? '<img class="rep-logo" src="' + repLogo() + '" alt="">' : '') + (window.MX_MARK ? '<img class="rep-mark" src="' + window.MX_MARK + '" alt="">' : '') + '</div><div class="rep-tt">' + (repCompany() ? '<div class="rep-co">' + esc(repCompany()) + '</div>' : '') + '<div class="rep-title">' + t('rpTitle') + '</div>'
     + '<div class="rep-meta">' + t('rpSet') + ': ' + bdiAr(set.label) + ' &nbsp;|&nbsp; ' + t('rpDate') + ': ' + bdiLtr(todayStr()) + '</div></div></div>'
     + '<h3 class="rep-h">' + t('rpSecInfo') + '</h3><div class="tbl"><table class="rep-info"><tbody>'
     + '<tr><th data-rl="project">' + t('project') + '</th><td data-rl="project">' + bdiAr(set.project || '-') + '</td><th>' + t('mix') + '</th><td>' + bdiLtr(mix ? mix.name : '-') + '</td></tr>'
@@ -2356,7 +2356,7 @@ function showConflicts(conflicts, stats) {
 }
 
 // ---------- app version + update flow ----------
-const APP_VERSION = 'v2.9.2';
+const APP_VERSION = 'v2.10.0';
 function showUpdateBanner() {
   if (document.getElementById('updBar')) return;
   const ar = S.lang !== 'en', d = document.createElement('div');
