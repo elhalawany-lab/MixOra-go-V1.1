@@ -1,3 +1,4 @@
+/* MixOra CMD (c) 2026 Eng. Mahmoud Elhalawany (المهندس محمود الحلواني). All rights reserved. Proprietary software: copying, modification, redistribution, hosting or resale without written permission is prohibited. See LICENSE. */
 /* MixOra Go v2.1: backup share + storage protection, cost polish, fresh-concrete strings,
    per-project strength trend chart, monthly project PDF. Loaded after app.js and extras.js. */
 'use strict';
