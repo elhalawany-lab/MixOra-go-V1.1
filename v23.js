@@ -1,3 +1,4 @@
+/* MixOra CMD (c) 2026 Eng. Mahmoud Elhalawany (المهندس محمود الحلواني). All rights reserved. Proprietary software: copying, modification, redistribution, hosting or resale without written permission is prohibited. See LICENSE. */
 /* MixOra Go v2.3: group-summary layout (white cards, navy strip, KPI tiles, per-age cards,
    navy-header results table with status pill and photo thumbnails). Layout only. No DB change.
    Imported plant records carry set.unconfirmed / set.unconfirmed_fields and specimen.weight_g (extra fields). */
