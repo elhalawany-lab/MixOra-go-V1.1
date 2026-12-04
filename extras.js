@@ -1,3 +1,4 @@
+/* MixOra CMD (c) 2026 Eng. Mahmoud Elhalawany (المهندس محمود الحلواني). All rights reserved. Proprietary software: copying, modification, redistribution, hosting or resale without written permission is prohibited. See LICENSE. */
 /* MixOra Go v1.0 extras: period report, control chart (ECP ch.8), cost tracking, QR labels,
    problem-diagnosis wizard, admixture range check. Pure functions first (unit-tested), screens after.
    Everything is indicative; all limits/prices/ranges are user-entered or editable. */
