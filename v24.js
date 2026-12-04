@@ -1,3 +1,4 @@
+/* MixOra CMD (c) 2026 Eng. Mahmoud Elhalawany (المهندس محمود الحلواني). All rights reserved. Proprietary software: copying, modification, redistribution, hosting or resale without written permission is prohibited. See LICENSE. */
 /* MixOra v2.5: mix suggestion (اقتراح خلطة).
    Input: cement content (kg/m3) + required 28-day strength (kg/cm2).
    Ranks recorded mixes (and unlinked sets that state their cement content in the notes) by their ACTUAL 28-day cube results.
