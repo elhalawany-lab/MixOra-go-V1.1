@@ -1,3 +1,4 @@
+/* MixOra CMD (c) 2026 Eng. Mahmoud Elhalawany (المهندس محمود الحلواني). All rights reserved. Proprietary software: copying, modification, redistribution, hosting or resale without written permission is prohibited. See LICENSE. */
 /* MixOra Go - standalone mobile PWA. Part 1: core, DB, settings, i18n, helpers. */
 'use strict';
 
@@ -1836,7 +1837,8 @@ async function renderMore(main) {
     + '<div><label>' + t('mrStaleH') + '</label><input id="stStale" type="text" inputmode="numeric" value="' + S.moistureStaleHours + '"></div></div>'
     + '<label>' + t('agesLbl') + '</label><input id="stAges" value="' + esc(S.defAges || '7,28') + '"><div class="note">' + t('agesNote') + '</div>'
     + '<div class="row-actions"><button class="btn" id="stSave">' + t('save') + '</button></div>'
-    + '<div class="note" style="margin-top:12px">' + t('aboutVer') + '</div></div>';
+    + '<div class="note" style="margin-top:12px">' + t('aboutVer') + '</div>'
+    + '<div class="note" style="margin-top:6px">' + (S.lang === 'en' ? '© 2026 Eng. Mahmoud Elhalawany. All rights reserved. Copying, modifying, redistributing or reselling this software without written permission is prohibited.' : '© 2026 المهندس محمود الحلواني. جميع الحقوق محفوظة. ممنوع نسخ البرنامج أو تعديله أو إعادة توزيعه أو بيعه بدون إذن كتابي.') + '</div></div>';
   let swCache = '-'; try { swCache = (await caches.keys()).filter(x => /^mixora-go-/.test(x)).join(', ') || '-'; } catch (e) {}
   html += '<div class="card"><div class="note" id="appVer" dir="ltr" style="text-align:center;direction:ltr">MixOra CMD ' + esc(APP_VERSION) + ' · cache ' + esc(swCache) + '</div></div>';
   main.innerHTML = html;
@@ -2356,7 +2358,7 @@ function showConflicts(conflicts, stats) {
 }
 
 // ---------- app version + update flow ----------
-const APP_VERSION = 'v2.10.0';
+const APP_VERSION = 'v2.10.1';
 function showUpdateBanner() {
   if (document.getElementById('updBar')) return;
   const ar = S.lang !== 'en', d = document.createElement('div');
