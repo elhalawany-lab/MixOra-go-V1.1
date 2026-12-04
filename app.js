@@ -2358,7 +2358,7 @@ function showConflicts(conflicts, stats) {
 }
 
 // ---------- app version + update flow ----------
-const APP_VERSION = 'v2.10.1';
+const APP_VERSION = 'v2.11.0';
 function showUpdateBanner() {
   if (document.getElementById('updBar')) return;
   const ar = S.lang !== 'en', d = document.createElement('div');
