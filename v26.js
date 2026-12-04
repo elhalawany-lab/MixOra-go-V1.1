@@ -1,3 +1,4 @@
+/* MixOra CMD (c) 2026 Eng. Mahmoud Elhalawany (المهندس محمود الحلواني). All rights reserved. Proprietary software: copying, modification, redistribution, hosting or resale without written permission is prohibited. See LICENSE. */
 /* MixOra Go v26: live QR results page (explicit per-group publish, results only). Offline-first stays: nothing is sent unless the user taps "نشر". */
 (() => {
   'use strict';
