@@ -153,3 +153,33 @@ ul.wz{margin:6px 0 12px;padding-inline-start:20px;line-height:1.9;font-size:14px
 #rpWa{background:#1faa59;border-color:#1faa59;color:#fff}
 
 .rep-lm{display:flex;align-items:center;gap:10px;max-width:50%}.rep-mark{height:30px;width:30px;display:block}
+
+/* v2.11 desktop layout: wide screens get a web-style layout (side navigation, multi-column cards, centered dialogs).
+   Phones and narrow windows keep the mobile layout (bottom tabs) unchanged. */
+@media screen and (min-width:1000px){
+  body{padding-bottom:0 !important}
+  #topbar{border-radius:0;padding-inline:28px;position:sticky;top:0}
+  .brand-icon{width:42px;height:42px}
+  #bottomnav{position:fixed;inset-block:0;inset-inline-start:0;inset-inline-end:auto;width:230px;top:70px;bottom:0;left:auto;right:auto;flex-direction:column;justify-content:flex-start;gap:6px;padding:18px 14px;border-top:none;border-inline-end:1px solid var(--line);box-shadow:none;z-index:15}
+  html[dir=rtl] #bottomnav{right:0;left:auto}
+  html[dir=ltr] #bottomnav{left:0;right:auto}
+  #bottomnav button{flex:none;flex-direction:row;justify-content:flex-start;gap:12px;font-size:15px;padding:12px 16px;min-height:48px;border-radius:12px;width:100%}
+  #bottomnav button:hover{background:color-mix(in srgb,var(--accent) 7%,transparent)}
+  html[dir=rtl] body{padding-right:230px}
+  html[dir=ltr] body{padding-left:230px}
+  #main{max-width:1280px;width:100%;padding:24px 32px 40px;display:grid;grid-template-columns:repeat(auto-fit,minmax(440px,1fr));gap:0 20px;align-items:start}
+  #main > *{min-width:0}
+  #main > :not(.card):not(.list-item){grid-column:1/-1}
+  #main > .card:has(table),#main > .card:has(canvas),#main > .card:has(.report-doc),#main > .card:has(.grid4){grid-column:1/-1}
+  #main > .card:has(table){overflow-x:auto}
+  .kpis{grid-template-columns:repeat(3,1fr)}
+  .card{padding:20px}
+  .modal-ov{align-items:center;padding:24px}
+  .modal-box{border-radius:20px;max-width:760px;max-height:88vh;padding:26px}
+  body:has(.report-doc) .modal-box{max-width:860px}
+  #updBar{inset-inline:auto 24px}
+  .toast{bottom:32px}
+}
+@media screen and (min-width:1500px){
+  #main{max-width:1500px;grid-template-columns:repeat(auto-fit,minmax(460px,1fr))}
+}
