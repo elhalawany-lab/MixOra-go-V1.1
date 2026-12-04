@@ -1,3 +1,4 @@
+/* MixOra CMD (c) 2026 Eng. Mahmoud Elhalawany (المهندس محمود الحلواني). All rights reserved. Proprietary software: copying, modification, redistribution, hosting or resale without written permission is prohibited. See LICENSE. */
 /* MixOra v2.7: crush-date reminders (in-app, offline-first) + drilled cores with L/D correction.
    Reminders: read-only on sets/specimens (uses the existing due logic). Cores: stored additively as set.cores[] (no schema change,
    never mixed into the cube/cylinder age averages or acceptance checks). */
