@@ -964,7 +964,7 @@ function dueLists(sets, specs) {
   const today = todayStr(), due = [], upcoming = [];
   const testedIds = new Set(specs.filter(s => s.strength_mpa != null).map(s => s.id)), bySet = indexBy(specs, 'set_id');
   sets.forEach(set => {
-    if (set.archived) return;
+    if (set.archived || !set.date) return;
     setAges(set, bySet.get(set.id) || []).forEach(age => {
       const group = (bySet.get(set.id) || []).filter(s => s.age_days === age);
       if (!group.length) return;
@@ -988,7 +988,7 @@ function setAges(set, specs) {
 function scheduleRows(sets, specs) {
   const today = todayStr(), rows = [], bySet = indexBy(specs, 'set_id');
   sets.forEach(set => {
-    if (set.archived) return;
+    if (set.archived || !set.date) return;
     setAges(set, bySet.get(set.id) || []).forEach(age => {
       const group = (bySet.get(set.id) || []).filter(s => s.age_days === age);
       if (!group.length) return;
@@ -2136,7 +2136,8 @@ function pourView(p) {
     + (p.shift ? ' · ' + t(p.shift === 'overtime' ? 'shiftOvertime' : 'shiftOfficial') : '')
     + (p.technician ? ' · ' + bdiAr(p.technician) : '')
     + (p.plant_name ? ' · ' + bdiAr(p.plant_name) : '')
-    + (p.company ? ' · ' + bdiAr(p.company) : '') + (p.site ? ' · ' + bdiAr(p.site) : '') + (p.notes ? '<br>' + bdiAr(p.notes) : '') + '</div>';
+    + (p.company ? ' · ' + bdiAr(p.company) : '') + (p.site ? ' · ' + bdiAr(p.site) : '')
+    + (p.element ? ' · ' + bdiAr(p.element) : '') + (p.notes ? '<br>' + bdiAr(p.notes) : '') + '</div>';
   const ps = pourSheet(p.per_m3 || {}, p.vol, p.waste_pct, p.truck_m3);
   if (ps) {
     h += '<h3>' + t('pourTotal') + ' · ' + bdiLtr(fmtNum(ps.totalVol, 2)) + ' m³</h3><div class="tbl"><table><thead><tr><th></th><th class="n">/ m³</th><th class="n">' + t('pourTotal') + '</th></tr></thead><tbody>';
@@ -2358,7 +2359,7 @@ function showConflicts(conflicts, stats) {
 }
 
 // ---------- app version + update flow ----------
-const APP_VERSION = 'v2.12.1';
+const APP_VERSION = 'v2.12.2';
 function showUpdateBanner() {
   if (document.getElementById('updBar')) return;
   const ar = S.lang !== 'en', d = document.createElement('div');
