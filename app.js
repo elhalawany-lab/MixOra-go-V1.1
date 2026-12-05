@@ -904,11 +904,11 @@ async function migrateAdmixToLiters() {
 
 // The 5 plant mixes from the engineer's sheet (SSD basis). Seeded once when the mixes table is empty.
 const SEED_MIXES = [
-  { name: 'C18', grade: 18, cement_type: 'OPC', cement_kg: 250, water_l: 200, water_ext_l: 0, sand_kg: 800, gravel1_kg: 670, gravel2_kg: 450, admixture_ml: 4, wc: 0.80 },
-  { name: 'C20', grade: 20, cement_type: 'SRC', cement_kg: 270, water_l: 195, water_ext_l: 0, sand_kg: 800, gravel1_kg: 600, gravel2_kg: 500, admixture_ml: 6, wc: 0.72 },
-  { name: 'C30', grade: 30, cement_type: 'OPC', cement_kg: 400, water_l: 195, water_ext_l: 0, sand_kg: 700, gravel1_kg: 600, gravel2_kg: 500, admixture_ml: 9.5, wc: 0.49 },
-  { name: "C30'", grade: 30, cement_type: 'OPC', cement_kg: 350, water_l: 190, water_ext_l: 10, sand_kg: 730, gravel1_kg: 600, gravel2_kg: 500, admixture_ml: 8.5, wc: 0.57 },
-  { name: 'C35', grade: 35, cement_type: 'SRC', cement_kg: 425, water_l: 190, water_ext_l: 15, sand_kg: 670, gravel1_kg: 600, gravel2_kg: 500, admixture_ml: 11.5, wc: 0.48 }
+  { name: '180/250', grade: 18, cement_type: 'OPC', cement_kg: 250, water_l: 200, water_ext_l: 0, sand_kg: 800, gravel1_kg: 670, gravel2_kg: 450, admixture_ml: 4, wc: 0.80 },
+  { name: '200/270', grade: 20, cement_type: 'SRC', cement_kg: 270, water_l: 195, water_ext_l: 0, sand_kg: 800, gravel1_kg: 600, gravel2_kg: 500, admixture_ml: 6, wc: 0.72 },
+  { name: '300/400', grade: 30, cement_type: 'OPC', cement_kg: 400, water_l: 195, water_ext_l: 0, sand_kg: 700, gravel1_kg: 600, gravel2_kg: 500, admixture_ml: 9.5, wc: 0.49 },
+  { name: '300/350', grade: 30, cement_type: 'OPC', cement_kg: 350, water_l: 190, water_ext_l: 10, sand_kg: 730, gravel1_kg: 600, gravel2_kg: 500, admixture_ml: 8.5, wc: 0.57 },
+  { name: '350/425', grade: 35, cement_type: 'SRC', cement_kg: 425, water_l: 190, water_ext_l: 15, sand_kg: 670, gravel1_kg: 600, gravel2_kg: 500, admixture_ml: 11.5, wc: 0.48 }
 ];
 async function seedPlantMixes() {
   if (S.seededV2) return;
@@ -1429,7 +1429,7 @@ async function renderMixes(main) {
 function mixForm(existing) {
   const e = existing || {};
   const box = openModal('<h3>' + (existing ? t('edit') : t('newMix')) + '</h3>'
-    + '<label>' + t('mix') + ' <span class="req">*</span></label><input id="mfName" value="' + esc(e.name || '') + '" placeholder="C35-A">'
+    + '<label>' + t('mix') + ' <span class="req">*</span></label><input id="mfName" value="' + esc(e.name || '') + '" placeholder="350/425">'
     + '<div class="grid2"><div><label>' + t('target') + ' (MPa) <span class="req">*</span></label><input id="mfGrade" type="text" inputmode="decimal" value="' + esc(e.grade || '') + '"></div>'
     + '<div><label>' + t('cementType') + '</label><input id="mfCemType" value="' + esc(e.cement_type || '') + '" placeholder="OPC / SRC"></div></div>'
     + '<div><label>w/c</label><input id="mfWc" type="text" inputmode="decimal" value="' + esc(e.wc || '') + '"></div>'
@@ -2358,7 +2358,7 @@ function showConflicts(conflicts, stats) {
 }
 
 // ---------- app version + update flow ----------
-const APP_VERSION = 'v2.11.0';
+const APP_VERSION = 'v2.12.0';
 function showUpdateBanner() {
   if (document.getElementById('updBar')) return;
   const ar = S.lang !== 'en', d = document.createElement('div');
