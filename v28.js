@@ -83,7 +83,8 @@
       + '<div class="note">' + L('الموديل بيستخدم حرارة المعالجة (حرارة حوض أو مكان حفظ المكعبات)، مش حرارة الصب. القيمة الافتراضية ' + DEF.temp + '°م هي الأكثر شيوعًا في بيانات تدريبه، ومش حرارة مسجلة عندك. الكثافة ' + DEF.dens + ' افتراض من توثيق الموديل لمنتجات البولي كربوكسيلات، مش كثافة منتجك.', 'The model uses curing temperature (tank or storage temperature of the cubes), not pour temperature. The default ' + DEF.temp + '°C is the most common in its training data, not a temperature recorded by you. Density ' + DEF.dens + ' is the model documentation default for polycarboxylate products, not your product.') + '</div>'
       + '<button class="btn block" id="pdGo" style="margin-top:8px">' + L('توقع', 'Predict') + '</button></div>'
       + '<div id="pdOut"></div>'
-      + '<div class="card" id="pdCalCard"></div>';
+      + '<div class="card" id="pdCalCard"></div>'
+      + '<div class="card" id="pdCubeCard"></div>';
     const calCard = () => {
       const k = cal.skip, sk = Object.keys(k).filter(x => k[x] > 0).map(x => k[x] + ' ' + why[x]).join(L('، ', ', '));
       let h = '<h3>' + L('إيه اللي اتعاير عليه', 'What it was calibrated on') + '</h3><div class="note">'
@@ -94,6 +95,7 @@
       return h + '</div>';
     };
     $('#pdCalCard').innerHTML = calCard();
+    await cubeCard();
     let flagged = false;
     const clearFlag = () => { flagged = false; $('#pdFlag').innerHTML = ''; $('#pdGo').disabled = false; };
     ['pdCem', 'pdWat', 'pdSand', 'pdAdm', 'pdS1', 'pdS2'].forEach(id => { $('#' + id).oninput = () => { if (flagged) clearFlag(); }; });
@@ -121,6 +123,107 @@
         + (warn.length ? '<div class="msg warn">' + warn.map(esc).join('<br>') + '</div>' : '');
     };
   }
+  // ---- Cube (Abrams) model, phase 1: fitted on the user's own cube results ----
+  // strength = A * B^(-w/c), w/c from total water (mixing + external) / cement.
+  async function abRows() {
+    const [mixes, sets, specs] = await Promise.all([dbAll('mixes'), dbAll('sets'), dbAll('specimens')]);
+    const mm = new Map(mixes.map(m => [m.id, m])), sm = new Map(sets.map(s => [s.id, s]));
+    const rows = [], skip = { nomix: 0, shape: 0, missing: 0 };
+    specs.forEach(sp => {
+      if (sp.strength_mpa == null || !(sp.age_days > 0)) return;
+      const st = sm.get(sp.set_id); if (!st) return;
+      if ((sp.shape || 'cube150') !== 'cube150' || (sp.factor != null && Number(sp.factor) !== 1)) { skip.shape++; return; }
+      const mx = mm.get(st.mix_id); if (!mx) { skip.nomix++; return; }
+      const c = num(mx.cement_kg), w = num(mx.water_l);
+      if (!(c > 0) || w == null) { skip.missing++; return; }
+      const wt = w + (num(mx.water_ext_l) || 0);
+      rows.push({ mix: mx.name, type: mx.cement_type || '', age: Number(sp.age_days), y: Number(sp.strength_mpa), wc: wt / c, ext: num(mx.water_ext_l) || 0 });
+    });
+    return { rows, skip };
+  }
+  // grid over B, A solved exactly for each B (two-parameter least squares)
+  function abFit(rs) {
+    let best = null;
+    for (let i = 500; i <= 2500; i++) {
+      const B = i / 500, xs = rs.map(r => Math.pow(B, -r.wc));
+      const den = xs.reduce((s, x) => s + x * x, 0);
+      if (!(den > 0)) continue;
+      const A = rs.reduce((s, r, j) => s + r.y * xs[j], 0) / den;
+      const e = rs.reduce((s, r, j) => s + Math.pow(A * xs[j] - r.y, 2), 0);
+      if (!best || e < best.e) best = { e, A, B };
+    }
+    return best;
+  }
+  const abRmse = es => Math.sqrt(es.reduce((s, e) => s + e * e, 0) / es.length);
+  function abHold(rs) {
+    const ids = [...new Set(rs.map(r => r.mix))];
+    if (ids.length < 3) return null;
+    const es = [];
+    ids.forEach(id => {
+      const tr = rs.filter(r => r.mix !== id), te = rs.filter(r => r.mix === id);
+      if ([...new Set(tr.map(r => r.mix))].length < 2) return;
+      const f = abFit(tr); if (!f) return;
+      te.forEach(r => es.push(f.A * Math.pow(f.B, -r.wc) - r.y));
+    });
+    return es.length ? { rmse: abRmse(es), n: es.length, mixes: ids.length } : null;
+  }
+  function abAge(rows, target) { return rows.filter(r => Math.abs(r.age - target) <= 3); }
+  async function cubeCard() {
+    const { rows } = await abRows();
+    const r28 = abAge(rows, 28);
+    const ids = [...new Set(r28.map(r => r.mix))];
+    const wcs = [...new Set(r28.map(r => Math.round(r.wc * 1000) / 1000))].sort((a, b) => a - b);
+    const spread = wcs.length ? wcs[wcs.length - 1] - wcs[0] : 0;
+    const types = [...new Set(r28.map(r => r.type || L('غير محدد', 'not set')))];
+    const f = r28.length ? abFit(r28) : null;
+    const eff = f && wcs.length > 1 ? f.A * (Math.pow(f.B, -wcs[0]) - Math.pow(f.B, -wcs[wcs.length - 1])) : 0;
+    let sd = 0;
+    if (r28.length) {
+      const vs = ids.map(id => { const ys = r28.filter(r => r.mix === id).map(r => r.y); const m = ys.reduce((a, b) => a + b, 0) / ys.length; return ys.reduce((a, b) => a + (b - m) * (b - m), 0) / Math.max(1, ys.length - 1); });
+      sd = Math.sqrt(vs.reduce((a, b) => a + b, 0) / vs.length);
+    }
+    const ident = ids.length >= 3 && wcs.length >= 2 && spread >= 0.03 && eff >= 5;
+    const span = wcs.length > 1 ? (wcs[0].toFixed(3) + L(' لـ', ' to ') + wcs[wcs.length - 1].toFixed(3)) : '';
+    let h = '<h3>' + L('موديل المكعب (أبرامز) — تجريبي', 'Cube model (Abrams) — experimental') + '</h3>'
+      + '<div class="note">' + L('المعادلة: المقاومة = A × B^(−ماء/أسمنت). الماء هنا = ماء الخلط + الماء الخارجي. نوع الأسمنت بيتاخد من الخلطة. المضاف وحرارة المعالجة بيتسجلوا بس مش داخلين في المعادلة لحد ما يبقى عندنا بيانات كفاية لهم.', 'Equation: strength = A × B^(−w/c). Water here = mixing water + external water. Cement type comes from the mix. Admixture and curing temperature are recorded but not in the equation until there is enough data for them.') + '</div>';
+    if (!r28.length) {
+      h += '<div class="msg warn">' + L('مفيش نتايج ٢٨ يوم مربوطة بخلطة، فمفيش معايرة.', 'No 28-day results linked to a mix, so nothing to calibrate.') + '</div>';
+    } else if (!ident) {
+      h += '<div class="msg warn"><b>' + L('العلاقة مش متحددة من البيانات المربوطة، فمفيش توقع.', 'The relation is not identified by the linked data, so there is no prediction.') + '</b><br>'
+        + L('المعايرة على ' + r28.length + ' نتيجة ٢٨ يوم من ' + ids.length + ' خلطة، ونسبة الماء/الأسمنت بين ' + span + '.',
+          'Calibrated on ' + r28.length + ' 28-day results from ' + ids.length + ' mixes, with w/c between ' + span + '.')
+        + '<br>' + L('أفضل منحنى اتظبط بيغيّر التوقع ' + f1(eff) + ' MPa بس عبر المدى ده، واختلاف النتايج جوه الخلطة الواحدة حوالي ' + f1(sd) + ' MPa. يعني التأثير اللي بنحاول نقيسه أصغر من الضوضاء، وأي رقم يطلع من المنحنى ده هو متوسط عام مش توقع.',
+          'The best fitted curve changes its prediction by only ' + f1(eff) + ' MPa across that range, while results inside one mix differ by about ' + f1(sd) + ' MPa. The effect we are trying to measure is smaller than the noise, so any number from this curve is a general average, not a prediction.')
+        + '<br>' + L('عشان يبقى فيه توقع، محتاج نتايج مربوطة بخلطات نسب مياهها مختلفة (٣ خلطات على الأقل، وفرق في w/c لا يقل عن 0.03، وتأثير متوقع لا يقل عن 5 MPa).',
+          'For a prediction, results must be linked to mixes whose w/c differs (at least 3 mixes, a w/c spread of 0.03 or more, and an expected effect of at least 5 MPa).')
+        + '</div>';
+    } else {
+      const hold = abHold(r28);
+      h += '<div class="note">' + L('معايرة على ' + r28.length + ' نتيجة ٢٨ يوم من ' + ids.length + ' خلطة (نسبة الماء/الأسمنت من ' + span + '). A = ' + f1(f.A) + '، B = ' + f.B.toFixed(3) + '، والتأثير عبر المدى ' + f1(eff) + ' MPa.',
+        'Calibrated on ' + r28.length + ' 28-day results from ' + ids.length + ' mixes (w/c ' + span + '). A = ' + f1(f.A) + ', B = ' + f.B.toFixed(3) + ', effect across the range ' + f1(eff) + ' MPa.')
+        + '<br>' + L('أنواع الأسمنت في المعايرة: ' + types.join('، ') + '. اختلاف النتايج جوه الخلطة الواحدة حوالي ' + f1(sd) + ' MPa.', 'Cement types in the calibration: ' + types.join(', ') + '. Results inside one mix differ by about ' + f1(sd) + ' MPa.')
+        + (hold ? '<br>' + L('الخطأ الملاحظ (شيل خلطة كاملة): RMSE ' + f1(hold.rmse) + ' MPa (' + f0(hold.rmse * KG) + ' كجم/سم²) على ' + hold.n + ' نتيجة من ' + hold.mixes + ' خلطة.', 'Observed error (whole mix held out): RMSE ' + f1(hold.rmse) + ' MPa (' + f0(hold.rmse * KG) + ' kg/cm²) on ' + hold.n + ' results from ' + hold.mixes + ' mixes.') : '')
+        + '</div>';
+    }
+    if (r28.length) {
+      h += '<div class="grid2"><div><label>' + L('أسمنت (كجم/م³)', 'Cement (kg/m³)') + '</label><input id="abCem" type="text" inputmode="decimal"></div>'
+        + '<div><label>' + L('ماء كلي (لتر/م³)', 'Total water (L/m³)') + '</label><input id="abWat" type="text" inputmode="decimal"></div></div>'
+        + '<button class="btn block sec" id="abGo"' + (ident ? '' : ' disabled') + '>' + L('احسب بموديل المكعب', 'Calculate with the cube model') + '</button>'
+        + '<div id="abOut"></div>';
+    }
+    const el = $('#pdCubeCard'); if (!el) return;
+    el.innerHTML = h;
+    const go = $('#abGo');
+    if (go && ident) go.onclick = () => {
+      const g = id => { const s = String($('#' + id).value).trim().replace(',', '.'); return s === '' ? NaN : Number(s); };
+      const c = g('abCem'), w = g('abWat');
+      if (!(c > 0) || !(w > 0)) { $('#abOut').innerHTML = '<div class="msg warn">' + L('اكتب الأسمنت والماء الكلي.', 'Enter cement and total water.') + '</div>'; return; }
+      const wc = w / c, p = f.A * Math.pow(f.B, -wc);
+      $('#abOut').innerHTML = '<div class="card"><h3>' + L('مقاومة المكعب بعد ٢٨ يوم', 'Cube strength at 28 days') + '</h3><div class="kpis"><div class="kpi"><div class="big">' + f0(p * KG) + '</div><small>kg/cm²</small></div><div class="kpi"><div class="big">' + f1(p) + '</div><small>MPa</small></div></div>'
+        + '<div class="note">' + L('نسبة الماء/الأسمنت المستخدمة: ' + wc.toFixed(3) + '. المنحنى معايَر على ' + ids.length + ' خلطة بس، والخطأ الملاحظ فوق.', 'w/c used: ' + wc.toFixed(3) + '. The curve is fitted on ' + ids.length + ' mixes only; the observed error is above.') + '</div></div>';
+    };
+  }
+
   EXTRA_VIEWS.predict = renderPredict;
   const origMixes = renderMixes;
   renderMixes = async function (main) {
