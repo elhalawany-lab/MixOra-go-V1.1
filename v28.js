@@ -5,7 +5,7 @@
   const L = (a, e) => (S.lang === 'en' ? e : a);
   const PSI = 145.0377, KG = 10.1971621;
   const DEF = { temp: 22, dens: 1.10 };
-  let CAL = null, CALKEY = '';
+  let CAL = null, CALKEY = '', CALSIG = '';
 
   const num = v => (v != null && v !== '' && isFinite(Number(v))) ? Number(v) : null;
   // Why a saved mix cannot be fed to the model (null = usable)
@@ -51,9 +51,75 @@
     P.n_train = P.X_train.length; MXGP.initStrengthModel(P); return P;
   }
   const one = (P, c, age) => { const r = MXGP.predictStrength(c, age, P); return r.mean / PSI; };
+  // v2.13: the model already returns the total predictive variance (latent + gated aleatoric, psi^2).
+  // The screen used to throw it away; now it is the 95% band on the result card.
+  const Z95 = 1.96;
+  const oneFull = (P, c, age) => {
+    const r = MXGP.predictStrength(c, age, P);
+    return { mean: r.mean / PSI, sd: Math.sqrt(Math.max(0, Number(r.variance) || 0)) / PSI };
+  };
+  // v2.13: light signature of the cube results. The calibration cache is keyed on it, so a new result
+  // can never leave an old model (or an old n) on screen.
+  async function dataSig() {
+    const [specs, sets] = await Promise.all([dbAll('specimens'), dbAll('sets')]);
+    let h = 0;
+    const mix = s => { for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; };
+    specs.forEach(sp => mix(String(sp.strength_mpa == null ? '' : sp.strength_mpa) + '|' + sp.age_days + '|' + sp.set_id + '|' + (sp.excluded ? 1 : 0) + '|' + sp.shape));
+    sets.forEach(st => mix(st.id + '|' + (st.mix_id || '') + '|' + (st.excluded ? 1 : 0)));
+    return specs.length + '.' + sets.length + '.' + h;
+  }
+  // v2.13: the range the model was actually calibrated on, per input, in the units the form uses.
+  function calRanges(rowsU) {
+    const seen = new Set();
+    const o = { cement: [Infinity, -Infinity], water: [Infinity, -Infinity], admix: [Infinity, -Infinity], sand: [Infinity, -Infinity], stone: [Infinity, -Infinity], wc: [Infinity, -Infinity], mixes: 0 };
+    rowsU.forEach(r => {
+      const m = r.mix; if (!m || seen.has(m.id)) return; seen.add(m.id);
+      const put = (k, v) => { if (v == null || !isFinite(v)) return; if (v < o[k][0]) o[k][0] = v; if (v > o[k][1]) o[k][1] = v; };
+      put('cement', num(m.cement_kg)); put('water', num(m.water_l));
+      put('admix', num(m.admixture_ml)); // stored field name is legacy: litres/m3 since v2.3.4, same unit as the form
+      put('sand', num(m.sand_kg)); put('stone', stones(m));
+      const c = num(m.cement_kg), w = num(m.water_l); if (c > 0 && w != null) put('wc', w / c);
+    });
+    o.mixes = seen.size;
+    return o;
+  }
+  // v2.13: refuse to predict when the mix sits outside the calibrated range, or when there is too little data.
+  const MIN_RES = 10, MIN_MIXES = 3;
+  function gateFor(v, rng, cal) {
+    const block = [], near = [];
+    if (!cal || !(cal.n > 0) || !rng || !rng.mixes) { block.push(L('مفيش نتايج مكعبات معايرة، فمفيش توقع.', 'No cube results to calibrate on, so no prediction.')); return { block, near }; }
+    const req = [v.cem, v.wat, v.sand, v.adm, v.s1, v.s2];
+    if (req.some(x => x == null || !isFinite(x) || x < 0) || !(v.cem > 0) || !(v.wat > 0)) return { block, near, empty: true };
+    if (cal.n < MIN_RES || cal.mixesUsed < MIN_MIXES) {
+      block.push(L('المعايرة على ' + cal.n + ' نتيجة من ' + cal.mixesUsed + ' خلطة، والحد الأدنى للتوقع ' + MIN_RES + ' نتيجة و' + MIN_MIXES + ' خلطات.',
+        'Calibrated on ' + cal.n + ' results from ' + cal.mixesUsed + ' mixes; the minimum for a prediction is ' + MIN_RES + ' results and ' + MIN_MIXES + ' mixes.'));
+    }
+    const chk = (label, val, key, unit) => {
+      const b = rng[key]; if (!b || !isFinite(b[0]) || !isFinite(b[1]) || val == null || !isFinite(val)) return;
+      const lo = b[0], hi = b[1];
+      const pad = Math.max((hi - lo) * 0.10, Math.abs(hi) * 0.05);
+      const u = unit ? ' ' + unit : '';
+      const band = lo === hi ? '(' + f1(lo) + u + ')' : '(' + f1(lo) + ' لـ ' + f1(hi) + u + ')';
+      const bandEn = lo === hi ? '(' + f1(lo) + u + ')' : '(' + f1(lo) + ' to ' + f1(hi) + u + ')';
+      if (val < lo - pad || val > hi + pad) {
+        block.push(L(label + ' ' + f1(val) + u + ' برّه مدى المعايرة ' + band + '.',
+          label + ' ' + f1(val) + u + ' is outside the calibrated range ' + bandEn + '.'));
+      } else if (val < lo || val > hi) {
+        near.push(L(label + ' ' + f1(val) + u + ' برّه آخر قيمة معايَرة ' + band + ' لكن جوه هامش الأمان.',
+          label + ' ' + f1(val) + u + ' is past the last calibrated value ' + bandEn + ' but inside the safety margin.'));
+      }
+    };
+    chk(L('أسمنت', 'Cement'), v.cem, 'cement', L('كجم/م³', 'kg/m³'));
+    chk(L('ماء', 'Water'), v.wat, 'water', L('لتر/م³', 'L/m³'));
+    chk(L('مضاف', 'Admixture'), v.adm, 'admix', L('لتر/م³', 'L/m³'));
+    chk(L('رمل', 'Sand'), v.sand, 'sand', L('كجم/م³', 'kg/m³'));
+    chk(L('ركام', 'Aggregate'), (v.s1 || 0) + (v.s2 || 0), 'stone', L('كجم/م³', 'kg/m³'));
+    if (v.cem > 0) chk(L('نسبة ماء/أسمنت', 'w/c'), v.wat / v.cem, 'wc', '');
+    return { block, near };
+  }
 
-  async function buildModel(temp, dens) {
-    const key = temp + '|' + dens; if (CAL && CALKEY === key) return CAL;
+  async function buildModel(temp, dens, sig) {
+    const key = temp + '|' + dens + '|' + (sig || ''); if (CAL && CALKEY === key) return CAL;
     const { rows, rowsU, skip, mixes, nRes } = await calRows();
     // observed error when a whole mix is held out (the only test that treats a mix as new)
     const ids = [...new Set(rows.map(r => r.mix.id))]; let hold = null;
@@ -64,7 +130,8 @@
       hold = { rmse: Math.sqrt(errs.reduce((s, v) => s + v * v, 0) / errs.length), n: errs.length, mixes: ids.length };
     }
     const P = fit(rows, temp, dens);
-    CAL = { P, n: (nRes || rows.length), nRows: rows.length, mixesUsed: ids.length, skip, mixes, hold }; CALKEY = key;
+    CAL = { P, n: (nRes || rows.length), nRows: rows.length, mixesUsed: ids.length, skip, mixes, hold, rng: calRanges(rowsU), sig: sig || '' };
+    CALKEY = key; CALSIG = sig || '';
     return CAL;
   }
   const f0 = v => Number(v).toFixed(0), f1 = v => Number(v).toFixed(1);
@@ -78,9 +145,21 @@
     main.innerHTML = '<div class="card"><div class="note">' + L('بنعاير الموديل على بياناتك...', 'Calibrating on your data...') + '</div></div>';
     await new Promise(r => setTimeout(r, 30));
     let temp = DEF.temp, dens = DEF.dens;
-    let cal = await buildModel(temp, dens);
+    let sig = await dataSig();
+    let recalNote = (CALSIG && CALSIG !== sig) ? L('اتعادت المعايرة بعد تغيير في نتايج المكعبات.', 'Recalibrated after the cube results changed.') : '';
+    let cal = await buildModel(temp, dens, sig);
     const inp = (id, lbl, v) => '<div><label>' + lbl + '</label><input id="' + id + '" type="text" inputmode="decimal" value="' + v + '"></div>';
     const opts = () => '<option value="">' + L('(إدخال يدوي)', '(manual)') + '</option>' + cal.mixes.map(m => '<option value="' + m.id + '">' + esc(m.name) + '</option>').join('');
+    const calCard = () => {
+      const k = cal.skip, sk = Object.keys(k).filter(x => k[x] > 0).map(x => k[x] + ' ' + why[x]).join(L('، ', ', '));
+      let h = '<h3>' + L('إيه اللي اتعاير عليه', 'What it was calibrated on') + '</h3><div class="note">'
+        + L('معايرة على ' + cal.n + ' نتيجة مكعب من ' + cal.mixesUsed + ' خلطة (مكعب 150 فقط، بحرارة معالجة ' + temp + '°م مفترضة لكل النتايج).', 'Calibrated on ' + cal.n + ' cube results from ' + cal.mixesUsed + ' mixes (150 mm cubes only, assumed curing temperature ' + temp + '°C for all results).')
+        + (cal.nRows && cal.nRows !== cal.n ? '<br>' + L('النتايج المتوسطة المحفوظة كقراءة واحدة (متوسط ٣ مكعبات) بتتوزن بعدد مكعباتها في المعايرة.', 'Averaged readings stored as one value (the mean of 3 cubes) are weighted by their cube count in the calibration.') : '')
+        + (sk ? '<br>' + L('مستبعد: ', 'Left out: ') + sk + '.' : '') + '<br>';
+      if (cal.hold) h += L('الخطأ ده استكشافي مش متحقق: محسوب على نفس الـ' + cal.hold.n + ' نتيجة والـ' + cal.hold.mixes + ' خلطات اللي اتعايرت عليهم الإعدادات، فهو أفضل توفيق مش دقة معتمدة. RMSE ' + f0(cal.hold.rmse * KG) + ' كجم/سم² (' + f1(cal.hold.rmse) + ' MPa). قبل التعديل كان 69 كجم/سم² (6.8 MPa).', 'This error is exploratory, not validated: it is measured on the same ' + cal.hold.n + ' results from ' + cal.hold.mixes + ' mixes the settings were fitted on, so it is the best fit, not verified accuracy. RMSE ' + f0(cal.hold.rmse * KG) + ' kg/cm² (' + f1(cal.hold.rmse) + ' MPa). Before the change it was 69 kg/cm² (6.8 MPa).');
+      else h += L('عدد الخلطات المعايَر عليها أقل من 3، فمفيش اختبار خطأ بيتعرض.', 'Fewer than 3 calibration mixes, so no error test is shown.');
+      return h + '</div>' + (recalNote ? '<div class="msg info">' + esc(recalNote) + '</div>' : '');
+    };
     main.innerHTML = '<div class="card"><h2>' + L('توقع المقاومة', 'Strength prediction') + '</h2>'
       + '<div class="msg warn"><b>' + L('استرشادي فقط: مش قبول ولا رفض، ومش مضمون.', 'Advisory only: not acceptance or rejection, no guarantee.') + '</b> ' + L('الموديل متدرب على خلطات أمريكية، والقرار للمكعبات الفعلية.', 'The model was trained on US mixes. Real cubes decide.') + '</div>'
       + '<div class="msg info"><b>' + L('الموديل المعتمد في التقييم: الموديل القديم (BOxCrete).', 'The model the app relies on: the older BOxCrete model.') + '</b> ' + L('أي تقدير مقاومة في التطبيق بيطلع منه هو. بطاقة موديل المكعب تحت مرجعية بس ومش داخلة في أي تقييم.', 'Every strength estimate in the app comes from it. The cube card below is reference only and feeds no assessment.') + '</div>'
@@ -93,45 +172,78 @@
       + '<h3 style="margin-top:12px">' + L('افتراضات (غيّرها لو عارفها)', 'Assumptions (change if you know them)') + '</h3>'
       + '<div class="grid2">' + inp('pdTemp', L('حرارة المعالجة °م', 'Curing temperature °C'), temp) + inp('pdDens', L('كثافة المضاف (جم/مل)', 'Admixture density (g/mL)'), dens) + '</div>'
       + '<div class="note">' + L('الموديل بيستخدم حرارة المعالجة (حرارة حوض أو مكان حفظ المكعبات)، مش حرارة الصب. القيمة الافتراضية ' + DEF.temp + '°م هي الأكثر شيوعًا في بيانات تدريبه، ومش حرارة مسجلة عندك. الكثافة ' + DEF.dens + ' افتراض من توثيق الموديل لمنتجات البولي كربوكسيلات، مش كثافة منتجك.', 'The model uses curing temperature (tank or storage temperature of the cubes), not pour temperature. The default ' + DEF.temp + '°C is the most common in its training data, not a temperature recorded by you. Density ' + DEF.dens + ' is the model documentation default for polycarboxylate products, not your product.') + '</div>'
-      + '<button class="btn block" id="pdGo" style="margin-top:8px">' + L('توقع', 'Predict') + '</button></div>'
+      + '<button class="btn block" id="pdGo" style="margin-top:8px">' + L('توقع', 'Predict') + '</button><div id="pdGate"></div></div>'
       + '<div id="pdOut"></div>'
       + '<div class="card" id="pdCalCard"></div>'
       + '<div class="card" id="pdCubeCard"></div>';
-    const calCard = () => {
-      const k = cal.skip, sk = Object.keys(k).filter(x => k[x] > 0).map(x => k[x] + ' ' + why[x]).join(L('، ', ', '));
-      let h = '<h3>' + L('إيه اللي اتعاير عليه', 'What it was calibrated on') + '</h3><div class="note">'
-        + L('معايرة على ' + cal.n + ' نتيجة مكعب من ' + cal.mixesUsed + ' خلطة (مكعب 150 فقط، بحرارة معالجة ' + temp + '°م مفترضة لكل النتايج).', 'Calibrated on ' + cal.n + ' cube results from ' + cal.mixesUsed + ' mixes (150 mm cubes only, assumed curing temperature ' + temp + '°C for all results).')
-        + (cal.nRows && cal.nRows !== cal.n ? '<br>' + L('النتايج المتوسطة المحفوظة كقراءة واحدة (متوسط ٣ مكعبات) بتتوزن بعدد مكعباتها في المعايرة.', 'Averaged readings stored as one value (the mean of 3 cubes) are weighted by their cube count in the calibration.') : '')
-        + (sk ? '<br>' + L('مستبعد: ', 'Left out: ') + sk + '.' : '') + '<br>';
-      if (cal.hold) h += L('الخطأ ده استكشافي مش متحقق: محسوب على نفس الـ' + cal.hold.n + ' نتيجة والـ' + cal.hold.mixes + ' خلطات اللي اتعايرت عليهم الإعدادات، فهو أفضل توفيق مش دقة معتمدة. RMSE ' + f0(cal.hold.rmse * KG) + ' كجم/سم² (' + f1(cal.hold.rmse) + ' MPa). قبل التعديل كان 69 كجم/سم² (6.8 MPa).', 'This error is exploratory, not validated: it is measured on the same ' + cal.hold.n + ' results from ' + cal.hold.mixes + ' mixes the settings were fitted on, so it is the best fit, not verified accuracy. RMSE ' + f0(cal.hold.rmse * KG) + ' kg/cm² (' + f1(cal.hold.rmse) + ' MPa). Before the change it was 69 kg/cm² (6.8 MPa).');
-      else h += L('عدد الخلطات المعايَر عليها أقل من 3، فمفيش اختبار خطأ بيتعرض.', 'Fewer than 3 calibration mixes, so no error test is shown.');
-      return h + '</div>';
-    };
     $('#pdCalCard').innerHTML = calCard();
     await cubeCard();
     let flagged = false;
-    const clearFlag = () => { flagged = false; $('#pdFlag').innerHTML = ''; $('#pdGo').disabled = false; };
-    ['pdCem', 'pdWat', 'pdSand', 'pdAdm', 'pdS1', 'pdS2'].forEach(id => { $('#' + id).oninput = () => { if (flagged) clearFlag(); }; });
+    const readIn = () => {
+      const g = id => { const s = String($('#' + id).value).trim().replace(',', '.'); return s === '' ? NaN : Number(s); };
+      return { cem: g('pdCem'), wat: g('pdWat'), sand: g('pdSand'), adm: g('pdAdm'), s1: g('pdS1'), s2: g('pdS2'), t: g('pdTemp'), d: g('pdDens') };
+    };
+    const showGate = g => {
+      if (flagged) return;
+      if (g.empty) {
+        $('#pdGate').innerHTML = '<div class="msg info" style="margin-top:8px">' + L('املا خانات الخلطة الأول (أو اختار خلطة محفوظة)، والتوقع يشتغل لما كل الخانات تبقى جوه مدى بياناتك.', 'Fill the mix fields first (or pick a saved mix); prediction opens once every field is inside your data range.') + '</div>';
+        $('#pdGo').disabled = true;
+        return;
+      }
+      if (g.block.length) {
+        $('#pdGate').innerHTML = '<div class="msg warn" style="margin-top:8px"><b>' + L('التوقع مقفول: ', 'Prediction is off: ') + '</b>' + g.block.map(esc).join(' ') + '</div>';
+        $('#pdOut').innerHTML = ''; // v2.13: a blocked mix never sits next to an old number
+      } else if (g.near.length) {
+        $('#pdGate').innerHTML = '<div class="msg info" style="margin-top:8px">' + g.near.map(esc).join(' ') + '</div>';
+      } else $('#pdGate').innerHTML = '';
+      $('#pdGo').disabled = g.block.length > 0;
+    };
+    const gateNow = () => {
+      if (flagged) { $('#pdGo').disabled = true; return null; }
+      const g = gateFor(readIn(), cal.rng, cal);
+      showGate(g);
+      return g;
+    };
+    const clearFlag = () => { flagged = false; $('#pdFlag').innerHTML = ''; gateNow(); };
+    ['pdCem', 'pdWat', 'pdSand', 'pdAdm', 'pdS1', 'pdS2', 'pdTemp', 'pdDens'].forEach(id => { $('#' + id).oninput = () => { if (flagged) clearFlag(); else gateNow(); }; });
     $('#pdMix').onchange = () => {
       const m = cal.mixes.find(x => x.id === $('#pdMix').value); if (!m) { clearFlag(); return; }
       $('#pdCem').value = m.cement_kg != null ? m.cement_kg : ''; $('#pdWat').value = m.water_l != null ? m.water_l : ''; $('#pdSand').value = m.sand_kg != null ? m.sand_kg : '';
       $('#pdAdm').value = m.admixture_ml != null ? m.admixture_ml : ''; $('#pdS1').value = m.gravel1_kg != null ? m.gravel1_kg : (m.gravel_kg != null ? m.gravel_kg : ''); $('#pdS2').value = m.gravel2_kg != null ? m.gravel2_kg : '';
       const pr = mixProblem(m);
-      if (pr && pr !== 'nomix') { flagged = true; $('#pdGo').disabled = true; $('#pdFlag').innerHTML = '<div class="msg warn">' + L('الخلطة دي مش مدعومة في التوقع: ', 'This mix is not supported: ') + why[pr] + (pr === 'extwater' ? ' (' + m.water_ext_l + ' ' + L('لتر', 'L') + ')' : '') + L('. عدّل أي خانة يدويًا لو عايز تكمل بمسؤوليتك.', '. Edit any field by hand to continue at your own responsibility.') + '</div>'; }
+      if (pr && pr !== 'nomix') { flagged = true; $('#pdGo').disabled = true; $('#pdGate').innerHTML = ''; $('#pdFlag').innerHTML = '<div class="msg warn">' + L('الخلطة دي مش مدعومة في التوقع: ', 'This mix is not supported: ') + why[pr] + (pr === 'extwater' ? ' (' + m.water_ext_l + ' ' + L('لتر', 'L') + ')' : '') + L('. عدّل أي خانة يدويًا لو عايز تكمل بمسؤوليتك.', '. Edit any field by hand to continue at your own responsibility.') + '</div>'; }
       else clearFlag();
     };
+    gateNow();
     $('#pdGo').onclick = async () => {
-      const g = id => { const s = String($('#' + id).value).trim().replace(',', '.'); return s === '' ? NaN : Number(s); };
-      const v = { cem: g('pdCem'), wat: g('pdWat'), sand: g('pdSand'), adm: g('pdAdm'), s1: g('pdS1'), s2: g('pdS2'), t: g('pdTemp'), d: g('pdDens') };
+      const v = readIn();
       const miss = Object.keys(v).filter(k => !isFinite(v[k]) || v[k] < 0 || ((k === 'cem' || k === 'wat' || k === 'd') && v[k] <= 0));
       if (miss.length) { $('#pdOut').innerHTML = '<div class="msg warn">' + L('في خانات ناقصة أو غير مفهومة: مفيش توقع من غير ما كل الخانات تتملى.', 'Some fields are empty or unclear: no prediction until every field is filled.') + '</div>'; return; }
-      if (v.t !== temp || v.d !== dens) { temp = v.t; dens = v.d; $('#pdOut').innerHTML = '<div class="card"><div class="note">' + L('بنعيد المعايرة...', 'Recalibrating...') + '</div></div>'; await new Promise(r => setTimeout(r, 30)); cal = await buildModel(temp, dens); $('#pdCalCard').innerHTML = calCard(); }
+      // v2.13: never predict from a model older than the results on disk
+      const s2 = await dataSig();
+      if (s2 !== sig) {
+        sig = s2; recalNote = L('اتعادت المعايرة بعد تغيير في نتايج المكعبات.', 'Recalibrated after the cube results changed.');
+        $('#pdOut').innerHTML = '<div class="card"><div class="note">' + L('النتايج اتغيرت بعد آخر معايرة، بنعيد المعايرة...', 'The results changed since the last calibration, recalibrating...') + '</div></div>';
+        await new Promise(r => setTimeout(r, 30));
+        cal = await buildModel(temp, dens, sig); $('#pdCalCard').innerHTML = calCard();
+      }
+      if (v.t !== temp || v.d !== dens) { temp = v.t; dens = v.d; $('#pdOut').innerHTML = '<div class="card"><div class="note">' + L('بنعيد المعايرة...', 'Recalibrating...') + '</div></div>'; await new Promise(r => setTimeout(r, 30)); cal = await buildModel(temp, dens, sig); $('#pdCalCard').innerHTML = calCard(); }
+      const g = gateFor(v, cal.rng, cal);
+      showGate(g);
+      if (g.block.length) { $('#pdOut').innerHTML = ''; return; }
       const c = [v.cem, 0, 0, v.wat, v.adm * dens, v.sand, v.s1 + v.s2, 2, temp];
-      const p7 = one(cal.P, c, 7), p28 = one(cal.P, c, 28);
+      const r7 = oneFull(cal.P, c, 7), r28 = oneFull(cal.P, c, 28);
       const warn = [];
       if (v.wat / v.cem > 0.5) warn.push(L('نسبة ماء/أسمنت ' + f1(v.wat / v.cem) + ' أعلى من نطاق تدريب الموديل (٠٫٥)', 'w/c ' + f1(v.wat / v.cem) + ' is above the model training range (0.5)'));
-      const card = (age, p) => '<div class="card"><h3>' + L('بعد ' + age + ' يوم', 'At ' + age + ' days') + '</h3><div class="kpis"><div class="kpi"><div class="big">' + f0(p * KG) + '</div><small>kg/cm²</small></div><div class="kpi"><div class="big">' + f1(p) + '</div><small>MPa</small></div></div></div>';
-      $('#pdOut').innerHTML = card(7, p7) + card(28, p28)
+      const card = (age, r) => {
+        const sdK = r.sd * KG, lo = Math.max(0, r.mean - Z95 * r.sd), hi = r.mean + Z95 * r.sd;
+        return '<div class="card"><h3>' + L('بعد ' + age + ' يوم', 'At ' + age + ' days') + '</h3>'
+          + '<div class="kpis"><div class="kpi"><div class="big">' + f0(r.mean * KG) + '</div><small>kg/cm²</small></div><div class="kpi"><div class="big">' + f1(r.mean) + '</div><small>MPa</small></div></div>'
+          + '<div class="msg info" style="margin-top:8px"><b>' + L(f0(r.mean * KG) + ' ± ' + f0(sdK) + ' كجم/سم² (95%) · من ' + cal.n + ' نتيجة و' + cal.mixesUsed + ' خلطات', f0(r.mean * KG) + ' ± ' + f0(sdK) + ' kg/cm² (95%) · from ' + cal.n + ' results and ' + cal.mixesUsed + ' mixes') + '</b>'
+          + '<br>' + L('مدى الثقة: ' + f0(lo * KG) + ' – ' + f0(hi * KG) + ' كجم/سم² (' + f1(lo) + ' – ' + f1(hi) + ' MPa).', 'Confidence band: ' + f0(lo * KG) + ' to ' + f0(hi * KG) + ' kg/cm² (' + f1(lo) + ' to ' + f1(hi) + ' MPa).')
+          + '</div></div>';
+      };
+      $('#pdOut').innerHTML = card(7, r7) + card(28, r28)
         + '<div class="note" style="margin:0 4px 8px">' + L('حرارة المعالجة المستخدمة: ' + temp + '°م (افتراض). الخطأ الملاحظ على بياناتك مكتوب تحت في "إيه اللي اتعاير عليه".', 'Curing temperature used: ' + temp + '°C (assumed). The observed error on your data is shown below under "What it was calibrated on".') + '</div>'
         + (warn.length ? '<div class="msg warn">' + warn.map(esc).join('<br>') + '</div>' : '');
     };

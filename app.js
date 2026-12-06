@@ -151,6 +151,16 @@ const STR = {
     limitsSrcUser: 'المصدر: قيم أدخلتها بنفسك', limitsSrcDefault: 'المصدر: قيم افتراضية - غير معتمدة',
     passDefault: 'ضمن حدود افتراضية (مبدئي)', passP: 'ضمن الحدود (مبدئي)', failP: 'تحت الحدود (مبدئي)', pending28: 'بانتظار نتيجة 28 يوم', evalPrelim: 'نتيجة مبدئية استرشادية للمتابعة فقط، مش قبول رسمي. التقييم حسب البند 8-8 بالقيم اللي أدخلتها في الحاسبة.', bkCounts: 'عدد السجلات في هذا المتصفح', bkCountsNote: 'قارن الأرقام دي بين الروابط/الأجهزة. التطبيق ما بيمسحش بيانات الموقع أبدًا.',
     mixerCap: 'سعة الخلاطة (م³)', batches: 'عدد الضربات', perBatch: 'خامات الضربة الواحدة',
+    designW: 'تصميم', opW: 'تشغيلي', opColNote: 'العمود التشغيلي = الوزن التصميمي بعد تصحيح رطوبة الركام من كارت تصحيح الرطوبة تحت (رطوبة - امتصاص لكل ركام). العمود الأول زي ما هو، والاتنين معروضين عشان تراجع الفرق.',
+    warnVol: 'حجم الصبّة لازم يكون أكبر من صفر عشان يطلع أي حساب.',
+    warnCap: 'سعة الخلاطة أكبر من حجم الصبّة: الضربات هتبقى أقل من ضربة كاملة، راجع السعة أو الحجم.',
+    warnExt: 'الخلطة فيها ماء خارجي: بيتحسب في جدول الخامات كسطر لوحده، ومش داخل في تصحيح الرطوبة.',
+    warnAdm2: 'الخلطة فيها مضاف تاني: بيتحسب كسطر لوحده، وتصحيح الرطوبة مش بيغطيه.',
+    runSheet: 'قائمة تشغيل', sheetTitle: 'قائمة تشغيل الخلاطة', sheetMeta: 'الخلطة', sheetVol: 'حجم الصبّة',
+    sheetColMat: 'الخامة', sheetColPer: 'كجم/م³', sheetColTot: 'إجمالي الصبّة', sheetColBatch: 'الضربة الواحدة',
+    sheetWater: 'ماء الإضافة', sheetBags: 'شكاير أسمنت ٥٠ كجم', sheetBatches: 'عدد الضربات', sheetCap: 'سعة الخلاطة',
+    sheetNote: 'الأوزان التشغيلية محسوبة على أساس SSD بعد تصحيح الرطوبة من الكارت. راجع القراءات واعتمدها قبل الاستخدام، والتفاوتات المسموحة على الخلطة الفعلية.',
+    sheetNoMoist: 'مفيش قراءات رطوبة مدخلة، فالأوزان التشغيلية = التصميمية (أساس SSD).',
     moistTitle: 'تصحيح رطوبة الركام', moistSand: 'رطوبة الرمل %', moistG1: 'رطوبة سن 1 %', moistG2: 'رطوبة سن 2 %',
     moistNote: 'أساس SSD: الوزن الجاف OD = الوزن ÷ (1 + الامتصاص)، وزن التشغيل = OD × (1 + الرطوبة)، وتصحيح المياه = OD × (الرطوبة - الامتصاص): موجب يُخصم من ماء الخلاطة وسالب يُضاف. مياه الإضافة = ماء التصميم - مجموع التصحيحات. سجّل كل قراءة بوقتها ومصدرها واعتمدها قبل الاستخدام. استرشادي - راجع نتايج المعمل قبل الاعتماد.',
     corrected: 'بعد التصحيح', newWater: 'ماء الخلط بعد التصحيح',
@@ -226,7 +236,7 @@ const STR = {
     unarchive: 'إلغاء الأرشفة',
     archivedBadge: 'مؤرشفة',
     showArchived: 'المؤرشفة',
-    showActive: 'النشطة',
+    showActive: 'النشطة', showIncomplete: 'ناقصة النتائج',
     filterAll: 'الكل',
     agesLbl: 'أعمار الكسر (أيام، بفواصل)',
     agesNote: 'مثال: 7,28 - المكعبات تتوزع بالتساوي والزيادة لأكبر عمر.',
@@ -284,6 +294,8 @@ const STR = {
     rpTitle: 'تقرير نتائج اختبار مقاومة الضغط', rpSet: 'المجموعة', rpDate: 'التاريخ', rpPage: 'صفحة', rpSecInfo: 'بيانات العينة', rpSecRes: 'نتائج الكسر', rpSecAvg: 'المتوسطات',
     rpCast: 'تاريخ الصب', rpAgeDay: 'العمر (يوم)', rpKn: 'الحمل kN', rpLimSingle: 'الحد الأدنى للعينة المنفردة', rpLimAvg: 'الحد الأدنى للمتوسط', rpLimOut: 'حد العينة الشاذة', rpSamples: 'عينات',
     rpBelow: 'أقل من الحدود', rpPct: '٪ المستهدف', rpDiagDefault: 'مطابق للمواصفات', sfDiagHint: 'اكتب التشخيص بنفسك (اختياري). لو سيبته فاضي هيظهر في التقرير: مطابق للمواصفات', rpDiagEdit: 'نص التشخيص في التقرير (تقدر تعدله قبل الطباعة أو الـ PDF)', rpDiagReset: 'رجوع للنص التلقائي', rpSigQC: 'مهندس الجودة QC', rpSigLab: 'المعمل Lab', rpSigPM: 'مدير المشروع PM', rpUnit: 'بوحدة', rpNoLogo: '',
+    draftMsg: 'فيه قيم اتكتبت ومتحفظتش', draftSave: 'حفظ القيم', draftDrop: 'تجاهل',
+    presetLbl: 'معايير القبول', presetC88: 'ECP 203-2025 بند 8-8', presetDef: 'القيم الافتراضية (غير معتمدة)', presetCustom: 'مخصص (القيم تحت)',
     cementType: 'نوع الأسمنت',
     waterExt: 'ماء خارجي (لتر/م³)',
     bkSettingsApplied: 'تمت استعادة الإعدادات والشعار من النسخة',
@@ -331,6 +343,16 @@ const STR = {
     limitsSrcUser: 'Source: values you entered', limitsSrcDefault: 'Source: default values - UNVERIFIED',
     passDefault: 'Within default limits (preliminary)', passP: 'Within limits (preliminary)', failP: 'Below limits (preliminary)', pending28: 'Awaiting 28-day result', evalPrelim: 'Preliminary advisory result for follow-up only, not formal acceptance. Assessment per clause 8-8 uses the values you enter in the Calculator.', bkCounts: 'Records in this browser', bkCountsNote: 'Compare these numbers across URLs/devices. The app never clears site data.',
     mixerCap: 'Mixer capacity (m3)', batches: 'Batches', perBatch: 'Materials per batch',
+    designW: 'Design', opW: 'Operating', opColNote: 'The operating column is the design weight after aggregate moisture correction from the moisture card below. The first column is unchanged so the difference stays visible.',
+    warnVol: 'Batch volume must be greater than zero to show any result.',
+    warnCap: 'Mixer capacity is larger than the pour volume: fewer than one full batch, check the capacity or the volume.',
+    warnExt: 'This mix has external water: it is listed as its own row and is not part of the moisture correction.',
+    warnAdm2: 'This mix has a second admixture: it is listed as its own row and the moisture correction does not cover it.',
+    runSheet: 'Batch sheet', sheetTitle: 'Mixer batch sheet', sheetMeta: 'Mix', sheetVol: 'Pour volume',
+    sheetColMat: 'Material', sheetColPer: 'kg/m3', sheetColTot: 'Pour total', sheetColBatch: 'Per batch',
+    sheetWater: 'Water to add', sheetBags: 'Cement bags (50 kg)', sheetBatches: 'Batches', sheetCap: 'Mixer capacity',
+    sheetNote: 'Operating weights are SSD basis after moisture correction. Check the readings and approve them before use; tolerances apply to the actual mix.',
+    sheetNoMoist: 'No moisture readings entered, so operating weights equal design weights (SSD basis).',
     moistTitle: 'Aggregate moisture correction', moistSand: 'Sand moisture %', moistG1: 'Stone 1 moisture %', moistG2: 'Stone 2 moisture %',
     moistNote: 'Basis: design quantities and design water are for SSD aggregate (saturated surface dry). Free water = moisture % - absorption % per aggregate: positive is taken out of the mixer water, negative (aggregate drier than SSD, it will absorb) is added to the mixer water. Percentages apply to the design weight. Advisory - check lab results before relying on it.',
     corrected: 'Corrected', newWater: 'Mixing water after correction',
@@ -406,7 +428,7 @@ const STR = {
     unarchive: 'Unarchive',
     archivedBadge: 'Archived',
     showArchived: 'Archived',
-    showActive: 'Active',
+    showActive: 'Active', showIncomplete: 'Missing results',
     filterAll: 'All',
     agesLbl: 'Crushing ages (days, comma separated)',
     agesNote: 'e.g. 7,28 - specimens split evenly, remainder goes to the oldest age.',
@@ -464,6 +486,8 @@ const STR = {
     rpTitle: 'Compressive Strength Test Report', rpSet: 'Set', rpDate: 'Date', rpPage: 'Page', rpSecInfo: 'Sample details', rpSecRes: 'Crushing results', rpSecAvg: 'Averages',
     rpCast: 'Cast date', rpAgeDay: 'Age (days)', rpKn: 'Load kN', rpLimSingle: 'Minimum single specimen', rpLimAvg: 'Minimum average', rpLimOut: 'Outlier limit', rpSamples: 'specimens',
     rpBelow: 'Below limits', rpPct: '% of target', rpDiagDefault: 'Conforms to specifications', sfDiagHint: 'Write the diagnosis yourself (optional). If left empty the report says: Conforms to specifications', rpDiagEdit: 'Diagnosis text in the report (edit before printing or PDF)', rpDiagReset: 'Reset to automatic text', rpSigQC: 'QC Engineer', rpSigLab: 'Lab', rpSigPM: 'Project Manager', rpUnit: 'unit', rpNoLogo: '',
+    draftMsg: 'Typed values not saved yet', draftSave: 'Save values', draftDrop: 'Discard',
+    presetLbl: 'Acceptance criteria', presetC88: 'ECP 203-2025 clause 8-8', presetDef: 'Default values (unverified)', presetCustom: 'Custom (values below)',
     cementType: 'Cement type',
     waterExt: 'External water (L/m3)',
     bkSettingsApplied: 'Settings and logo restored from the backup',
@@ -647,6 +671,13 @@ function statusBadge(ev) {
   if (ev.status === 'fail') return '<span class="badge bad">' + t('failP') + '</span>';
   if (ev.status === 'insufficient') return '<span class="badge mut">' + t('insufficient') + '</span>';
   return '<span class="badge mut">' + ((ev.tested && !ev.has28 && ev.status === 'pending') ? t('pending28') : t('pending')) + '</span>';
+}
+// v2.13.4: which named acceptance set the current limits correspond to
+function ecpPreset() {
+  const e = S.ecp;
+  if (S.clauseRef === CLAUSE_REF && e.singleTestMinRatio === 0.90 && e.movingAvgCount === 3 && e.movingAvgMinRatio === 1.0 && e.minSpecimens === 3) return 'c88';
+  if (!S.ecpUserSet && JSON.stringify(e) === JSON.stringify(ECP_DEFAULTS)) return 'default';
+  return 'custom';
 }
 function limitsLine(ev) {
   if (!ev.limits) return '';
@@ -1106,18 +1137,25 @@ async function renderSets(main) {
   const [sets, mixes, specs] = await Promise.all([dbAll('sets'), dbAll('mixes'), dbAll('specimens')]);
   sets.sort((a, b) => (b.date + (b.created_at || '')).localeCompare(a.date + (a.created_at || '')));
   let html = '<div class="row-actions" style="margin:0 0 12px"><button class="btn" id="stNew">' + t('newSet') + '</button><input id="stQ" placeholder="' + t('search') + '" style="flex:1;margin:0"></div>';
-  html += '<div class="row-actions" style="margin:0 0 8px;gap:6px"><button class="btn sec small" id="stAct"></button><button class="btn sec small" id="stArc"></button></div>';
+  html += '<div class="row-actions" style="margin:0 0 8px;gap:6px"><button class="btn sec small" id="stAct"></button><button class="btn sec small" id="stArc"></button><button class="btn sec small" id="stInc"></button></div>';
   html += '<div class="note" style="margin-bottom:8px">' + verifNote() + ' ' + t('evalPrelim') + '</div><div id="stList"></div>';
   main.innerHTML = html;
   $('#stNew').onclick = () => setForm();
   const bySet = indexBy(specs, 'set_id'), mixById = new Map(mixes.map(m => [m.id, m]));
-  let limit = 60, showArc = false;
+  let limit = 60, showArc = false, onlyInc = false;
+  // v2.13.5: a set is incomplete when some of its (non-excluded) cubes have no result yet
+  const isInc = s => { const e0 = evalSet(bySet.get(s.id) || [], mixById.get(s.mix_id)); return e0.total > 0 && e0.tested < e0.total; };
+  const hay = s => { const mx = mixById.get(s.mix_id); return [s.label, s.project, s.date, s.notes, mx && mx.name].join(' ').toLowerCase(); };
   const draw = q => {
     $('#stAct').textContent = t('showActive') + ' (' + sets.filter(s => !s.archived).length + ')';
     $('#stArc').textContent = t('showArchived') + ' (' + sets.filter(s => s.archived).length + ')';
     $('#stAct').className = 'btn small ' + (showArc ? 'sec' : '');
     $('#stArc').className = 'btn small ' + (showArc ? '' : 'sec');
-    const list = sets.filter(s => !!s.archived === showArc && (!q || (s.label + ' ' + (s.project || '')).toLowerCase().includes(q.toLowerCase())));
+    const incN = sets.filter(s => !s.archived && isInc(s)).length;
+    $('#stInc').textContent = t('showIncomplete') + ' (' + incN + ')';
+    $('#stInc').className = 'btn small ' + (onlyInc ? '' : 'sec');
+    const qq = (q || '').toLowerCase().split(/\s+/).filter(Boolean);
+    const list = sets.filter(s => !!s.archived === showArc && (!onlyInc || isInc(s)) && (!qq.length || qq.every(w => hay(s).includes(w))));
     let h = '';
     if (!list.length) h = '<div class="empty"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5"/><path d="M12 13v8"/></svg><br>' + t('noData') + '<br>' + t('tapNew') + '</div>';
     list.slice(0, limit).forEach(set => {
@@ -1135,6 +1173,7 @@ async function renderSets(main) {
   };
   draw('');
   let qv = '';
+  $('#stInc').onclick = () => { onlyInc = !onlyInc; limit = 60; draw(qv); };
   $('#stAct').onclick = () => { showArc = false; draw(qv); };
   $('#stArc').onclick = () => { showArc = true; draw(qv); };
   let qt = 0; $('#stQ').oninput = e => { clearTimeout(qt); qv = e.target.value; qt = setTimeout(() => { limit = 60; draw(qv); }, 150); };
@@ -1270,9 +1309,33 @@ async function renderSetDetail(main, setId) {
       else { sp.load_kn = loadToKn(r.value); sp.strength_mpa = sp.load_kn * 1000 / (sp.area_mm2 || 22500) * (sp.factor || 1); sp.load_raw = null; }
       sp.updated_at = nowIso();
       await dbPut('specimens', sp);
+      { const dd = (() => { try { return JSON.parse(localStorage.getItem('mixora-draft-' + setId) || '{}'); } catch (e) { return {}; } })(); delete dd[sp.id]; if (Object.keys(dd).length) localStorage.setItem('mixora-draft-' + setId, JSON.stringify(dd)); else localStorage.removeItem('mixora-draft-' + setId); }
       renderSetDetail(main, setId);
     };
   });
+  // v2.13.2: unsaved typed loads survive a closed app / locked screen. Drafts live in their own localStorage key and are dropped once the value is stored.
+  const dkey = 'mixora-draft-' + setId;
+  const dget = () => { try { return JSON.parse(localStorage.getItem(dkey) || '{}'); } catch (e) { return {}; } };
+  const dset = d => { if (Object.keys(d).length) localStorage.setItem(dkey, JSON.stringify(d)); else localStorage.removeItem(dkey); };
+  $$('input[data-spec]', main).forEach(inp => {
+    inp.addEventListener('input', () => { const d = dget(); d[inp.dataset.spec] = inp.value; dset(d); });
+    inp.addEventListener('change', () => { const d = dget(); if (d[inp.dataset.spec] === inp.value) { /* kept until the save handler confirms */ } });
+  });
+  (() => {
+    const d = dget(), pend = [];
+    $$('input[data-spec]', main).forEach(inp => {
+      const sp = specs.find(x => x.id === inp.dataset.spec);
+      const stored = sp ? (sp.load_kn != null ? fmtNum(knToLoad(sp.load_kn), 2) : (sp.load_raw || '')) : '';
+      if (!sp || d[sp.id] == null || d[sp.id] === stored) { if (sp && d[sp.id] === stored) { delete d[sp.id]; } return; }
+      inp.value = d[sp.id]; inp.style.borderColor = 'var(--warn, #d97706)'; pend.push(inp);
+    });
+    dset(d);
+    if (!pend.length) return;
+    const tb = pend[0].closest('.tbl');
+    tb.insertAdjacentHTML('beforebegin', '<div class="msg warn noprint" id="sdDraft">' + t('draftMsg') + ' (' + pend.length + ') <div class="row-actions" style="margin-top:6px"><button class="btn small" id="sdDraftSave">' + t('draftSave') + '</button><button class="btn sec small" id="sdDraftDrop">' + t('draftDrop') + '</button></div></div>');
+    $('#sdDraftSave', main).onclick = async () => { for (const inp of pend) { await inp.onchange(); } };
+    $('#sdDraftDrop', main).onclick = () => { localStorage.removeItem(dkey); renderSetDetail(main, setId); };
+  })();
   const addBtn = $('#sdAddSpec', main);
   if (addBtn) addBtn.onclick = () => {
     const box = openModal('<h3>' + t('addSpec') + '</h3>'
@@ -1337,7 +1400,7 @@ async function reportView(set, mix, specs, ev, diags) {
   const autoDiag = diags.length ? diags.map(d => t(d)).join(' · ') : t('diagNone');
   const diagTxt = (set.diagnosis_text && set.diagnosis_text.trim()) ? set.diagnosis_text.trim() : (ev.status === 'fail' ? autoDiag : t('rpDiagDefault'));
   const box = openModal(
-    '<div class="report-doc"><div class="rep-head"><div class="rep-lm">' + (repLogo() ? '<img class="rep-logo" src="' + repLogo() + '" alt="">' : '') + (window.MX_MARK ? '<img class="rep-mark" src="' + window.MX_MARK + '" alt="">' : '') + '</div><div class="rep-tt">' + (repCompany() ? '<div class="rep-co">' + esc(repCompany()) + '</div>' : '') + '<div class="rep-title">' + t('rpTitle') + '</div>'
+    '<div class="report-doc"><div class="rep-head"><div class="rep-lm">' + (repLogo() ? '<img class="rep-logo" src="' + repLogo() + '" alt="">' : '')  + '</div><div class="rep-tt">' + (repCompany() ? '<div class="rep-co">' + esc(repCompany()) + '</div>' : '') + '<div class="rep-title">' + t('rpTitle') + '</div>'
     + '<div class="rep-meta">' + t('rpSet') + ': ' + bdiAr(set.label) + ' &nbsp;|&nbsp; ' + t('rpDate') + ': ' + bdiLtr(todayStr()) + '</div></div></div>'
     + '<h3 class="rep-h">' + t('rpSecInfo') + '</h3><div class="tbl"><table class="rep-info"><tbody>'
     + '<tr><th data-rl="project">' + t('project') + '</th><td data-rl="project">' + bdiAr(set.project || '-') + '</td><th>' + t('mix') + '</th><td>' + bdiLtr(mix ? mix.name : '-') + '</td></tr>'
@@ -1433,13 +1496,22 @@ async function renderMixes(main) {
     if (await confirmDlg(t('confirmDelete'))) { await dbDel('mixes', b.dataset.del); toast(t('deleted')); render(); }
   });
 }
+// w/c is always derived from total water (mix + external) over cement - one formula for the live field and the save path.
+// null (not NaN, not 0) when cement is missing or not > 0, or when the mix water is empty.
+function mixWc(cemR, watR, extR) {
+  const c = cemR && cemR.ok ? cemR.value : null;
+  const w = watR && watR.ok ? watR.value : null;
+  const e = extR && extR.ok ? extR.value : 0;
+  return (c != null && c > 0 && w != null) ? Math.round(((w + e) / c) * 10000) / 10000 : null;
+}
 function mixForm(existing) {
   const e = existing || {};
   const box = openModal('<h3>' + (existing ? t('edit') : t('newMix')) + '</h3>'
     + '<label>' + t('mix') + ' <span class="req">*</span></label><input id="mfName" value="' + esc(e.name || '') + '" placeholder="350/425">'
-    + '<div class="grid2"><div><label>' + t('target') + ' (MPa) <span class="req">*</span></label><input id="mfGrade" type="text" inputmode="decimal" value="' + esc(e.grade || '') + '"></div>'
-    + '<div><label>' + t('cementType') + '</label><input id="mfCemType" value="' + esc(e.cement_type || '') + '" placeholder="OPC / SRC"></div></div>'
-    + '<div><label>w/c</label><input id="mfWc" type="text" inputmode="decimal" value="' + esc(e.wc || '') + '"></div>'
+    + '<div class="grid2"><div><label>' + t('target') + ' (' + t('kgcm2') + ') <span class="req">*</span></label><input id="mfGradeK" type="text" inputmode="decimal" value="' + esc(e.grade ? Math.round(e.grade * KGCM2_PER_MPA) : '') + '"></div>'
+    + '<div><label>' + t('target') + ' (MPa)</label><input id="mfGrade" type="text" inputmode="decimal" value="' + esc(e.grade || '') + '"></div></div>'
+    + '<div><label>' + t('cementType') + '</label><input id="mfCemType" value="' + esc(e.cement_type || '') + '" placeholder="OPC / SRC"></div>'
+    + '<div><label>w/c</label><input id="mfWc" type="text" inputmode="decimal" readonly value=""' + esc(e.wc || '') + '"></div>'
     + '<div class="grid2"><div><label>' + t('cement') + '</label><input id="mfCem" type="text" inputmode="decimal" value="' + esc(e.cement_kg || '') + '"></div>'
     + '<div><label>' + t('water') + '</label><input id="mfWat" type="text" inputmode="decimal" value="' + esc(e.water_l || '') + '"></div></div>'
     + '<div class="grid2"><div><label>' + t('sand') + '</label><input id="mfSand" type="text" inputmode="decimal" value="' + esc(e.sand_kg || '') + '"></div>'
@@ -1451,13 +1523,24 @@ function mixForm(existing) {
     + '<label>' + t('notes') + '</label><input id="mfNotes" value="' + esc(e.notes || '') + '">'
     + '<div class="row-actions"><button class="btn" id="mfSave">' + t('save') + '</button><button class="btn sec" id="mfCancel">' + t('cancel') + '</button></div>');
   $('#mfCancel', box).onclick = closeModal;
+  // v2.13.3: the target can be typed in kg/cm2 or MPa; each box fills the other. Only MPa is stored (unchanged field).
+  const gK = $('#mfGradeK', box), gM = $('#mfGrade', box);
+  gK.oninput = () => { const r = parseNumStrict(gK.value); gM.value = r.ok && r.value > 0 ? String(parseFloat((r.value / KGCM2_PER_MPA).toFixed(2))) : ''; };
+  gM.oninput = () => { const r = parseNumStrict(gM.value); gK.value = r.ok && r.value > 0 ? String(Math.round(r.value * KGCM2_PER_MPA)) : ''; };
+  const wcLive = () => {
+    const v = mixWc(parseNumStrict($('#mfCem', box).value), parseNumStrict($('#mfWat', box).value), parseNumStrict($('#mfWaterExt', box).value));
+    $('#mfWc', box).value = v == null ? '' : String(v);
+  };
+  ['#mfCem', '#mfWat', '#mfWaterExt'].forEach(sel => $(sel, box).addEventListener('input', wcLive));
+  wcLive();
   $('#mfSave', box).onclick = async () => {
     const name = $('#mfName', box).value.trim(), gradeR = parseNumStrict($('#mfGrade', box).value);
     if (!name || !gradeR.ok) { toast(t('fillRequired')); return; }
     const rec = existing || { id: uid(), created_at: nowIso() };
-    const vals = { wc: parseNumStrict($('#mfWc', box).value), cement_kg: parseNumStrict($('#mfCem', box).value), water_l: parseNumStrict($('#mfWat', box).value), sand_kg: parseNumStrict($('#mfSand', box).value), admixture_ml: parseNumStrict($('#mfAdmix', box).value), admixture2_l: parseNumStrict($('#mfAdmix2', box).value), gravel1_kg: parseNumStrict($('#mfGravel1', box).value), gravel2_kg: parseNumStrict($('#mfGravel2', box).value), water_ext_l: parseNumStrict($('#mfWaterExt', box).value) };
+    const vals = { cement_kg: parseNumStrict($('#mfCem', box).value), water_l: parseNumStrict($('#mfWat', box).value), sand_kg: parseNumStrict($('#mfSand', box).value), admixture_ml: parseNumStrict($('#mfAdmix', box).value), admixture2_l: parseNumStrict($('#mfAdmix2', box).value), gravel1_kg: parseNumStrict($('#mfGravel1', box).value), gravel2_kg: parseNumStrict($('#mfGravel2', box).value), water_ext_l: parseNumStrict($('#mfWaterExt', box).value) };
     if (Object.keys(vals).some(k => !vals[k].ok && !vals[k].empty)) { toast(t('badNumber')); return; }
     Object.keys(vals).forEach(k => { rec[k] = vals[k].ok ? vals[k].value : null; });
+    rec.wc = mixWc(vals.cement_kg, vals.water_l, vals.water_ext_l); // never read from the input; same formula as the live field
     Object.assign(rec, { name, grade: gradeR.value, cement_type: $('#mfCemType', box).value.trim() || null, notes: $('#mfNotes', box).value.trim(), updated_at: nowIso() });
     rec.gravel_kg = (rec.gravel1_kg || 0) + (rec.gravel2_kg || 0) || null; // legacy total, kept for older versions
     await dbPut('mixes', rec); closeModal(); toast(t('saved')); render();
@@ -1465,6 +1548,48 @@ function mixForm(existing) {
 }
 
 // ---------- calculator ----------
+// v2.13: printable/shareable batch sheet - one page the technician carries to the mixer.
+function openRunSheet(d) {
+  const m = d.mix, vol = d.vol, bt = d.bt, op = d.op || {}, hasOp = !!d.hasOp;
+  const rows = bt.rows.map(r => {
+    const per = r[1] != null && isFinite(r[1]) ? r[1] : null;
+    const opv = (hasOp && op[r[0]] != null) ? op[r[0]] : null;
+    const eff = opv != null ? opv : per; // v2.13: with no moisture reading the operating weight is the design weight (SSD)
+    return { key: r[0], unit: r[2], per: per, opPer: opv, total: eff != null ? eff * vol : null, batch: (eff != null && bt.cap) ? eff * bt.cap : null };
+  });
+  const cem = rows.find(r => r.key === 'cement');
+  const cemKg = cem ? (cem.total != null ? cem.total : null) : null;
+  const bags = cemKg != null ? Math.ceil(cemKg / 50) : null;
+  const waterRow = rows.find(r => r.key === 'water');
+  const waterAdd = waterRow && waterRow.opPer != null ? waterRow.opPer : (waterRow ? waterRow.per : null);
+  const waterCut = d.mc && d.mc.water ? (d.mc.water.base - d.mc.water.corrected) : 0;
+  const plantTxt = d.plant ? esc(d.plant.name) + ' · ' + bdiLtr(fmtNum(d.plant.mixer_m3, 2) + ' m³') : (bt.cap ? bdiLtr(fmtNum(bt.cap, 2) + ' m³') : '-');
+  const cell = v => (v != null ? bdiLtr(fmtNum(v, 0)) : '-');
+  let tbl = '<div class="tbl"><table class="rep-res"><thead><tr><th>' + t('sheetColMat') + '</th><th class="n">' + t('designW') + ' ' + t('sheetColPer') + '</th><th class="n">' + t('opW') + ' ' + t('sheetColPer') + '</th><th class="n">' + t('sheetColTot') + '</th><th class="n">' + t('sheetColBatch') + '</th></tr></thead><tbody>';
+  rows.forEach(r => {
+    tbl += '<tr><th>' + t(r.key) + '</th><td class="n">' + cell(r.per) + '</td><td class="n">' + cell(r.opPer) + '</td><td class="n"><b>' + cell(r.total) + '</b> ' + r.unit + '</td><td class="n">' + cell(r.batch) + '</td></tr>';
+  });
+  tbl += '</tbody></table></div>';
+  const box = openModal(
+    '<div class="report-doc"><div class="rep-head"><div class="rep-lm">' + (repLogo() ? '<img class="rep-logo" src="' + repLogo() + '" alt="">' : '') + '</div><div class="rep-tt">' + (repCompany() ? '<div class="rep-co">' + esc(repCompany()) + '</div>' : '') + '<div class="rep-title">' + t('sheetTitle') + '</div>'
+    + '<div class="rep-meta">' + t('sheetMeta') + ': ' + bdiAr(m.name) + ' &nbsp;|&nbsp; ' + t('sheetVol') + ': ' + bdiLtr(fmtNum(vol, 2) + ' m³') + '<br>' + bdiLtr(todayStr()) + '</div></div></div>'
+    + '<div class="tbl"><table class="rep-info"><tbody><tr><th>' + t('sheetCap') + '</th><td>' + plantTxt + '</td><th>' + t('sheetBatches') + '</th><td class="n">' + (bt.batches != null ? bdiLtr(fmtNum(bt.batches, 0)) : '-') + '</td></tr>'
+    + '<tr><th>' + t('sheetBags') + '</th><td class="n">' + (bags != null ? bdiLtr(fmtNum(bags, 0)) : '-') + '</td><th>' + t('sheetWater') + '</th><td class="n">' + (waterAdd != null ? bdiLtr(fmtNum(waterAdd * vol, 0) + ' L') : '-') + (waterCut ? ' <small>(' + bdiLtr((waterCut > 0 ? '-' : '+') + fmtNum(Math.abs(waterCut) * vol, 0) + ' L') + ')</small>' : '') + '</td></tr></tbody></table></div>'
+    + tbl
+    + '<div class="rep-note">' + (hasOp ? t('sheetNote') : t('sheetNoMoist')) + '</div></div>'
+    + '<div class="noprint row-actions" style="margin-top:14px"><button class="btn" id="rsPrint">' + t('print') + '</button><button class="btn sec" id="rsShare">' + t('share') + '</button><button class="btn sec" id="rsClose">' + t('close') + '</button></div>');
+  const summary = t('sheetTitle') + ' - ' + m.name + ' - ' + fmtNum(vol, 2) + ' m³\n'
+    + rows.filter(r => r.total != null).map(r => t(r.key) + ': ' + fmtNum(r.total, 0) + ' ' + r.unit).join('\n')
+    + (bags != null ? '\n' + t('sheetBags') + ': ' + bags : '')
+    + (bt.batches != null ? '\n' + t('sheetBatches') + ': ' + bt.batches : '');
+  $('#rsPrint', box).onclick = () => window.print();
+  $('#rsShare', box).onclick = async () => {
+    if (navigator.share) { try { await navigator.share({ title: m.name, text: summary }); } catch (e) {} }
+    else { try { await navigator.clipboard.writeText(summary); toast(t('copied')); } catch (e) { toast(t('shareNo')); } }
+  };
+  $('#rsClose', box).onclick = closeModal;
+}
+
 async function renderCalc(main) {
   const [mixes, plants, readings] = await Promise.all([dbAll('mixes'), dbAll('plants'), dbAll('moisture')]);
   mixes.sort((a, b) => a.name.localeCompare(b.name));
@@ -1513,18 +1638,47 @@ async function renderCalc(main) {
     const m = mixes.find(x => x.id === $('#clMix').value), vr = parseNumStrict($('#clVol').value), vol = vr.ok ? vr.value : NaN;
     const cr = parseNumStrict($('#clCap').value);
     if (cr.ok && cr.value > 0 && cr.value !== S.mixerM3) { S.mixerM3 = cr.value; saveSettings(); }
+    saveCalcInputs();
     moistOut();
-    if (!m || !isFinite(vol) || vol <= 0) { $('#clOut').innerHTML = ''; return; }
-    const bt = calcBatch(m, vol, S.m3PerSet, S.cubesPerSet, cr.ok ? cr.value : null);
-    let h = '<h3>' + t('materials') + ' · ' + bdiLtr(fmtNum(vol, 2)) + ' m³</h3><div class="tbl"><table><tbody>';
-    bt.rows.forEach(r => { h += '<tr><th>' + t(r[0]) + '</th><td class="n">' + (r[1] != null ? bdiLtr(fmtNum(r[1] * vol, 0) + ' ' + r[2]) : '-') + '</td></tr>'; });
-    h += '</tbody></table></div>'
-      + '<div class="kpis" style="margin-top:10px">' + kpi(bt.setsN, t('neededSets')) + kpi(S.clauseRef ? (samplingPlan(vol) || { cubes: bt.cubesN }).cubes : bt.cubesN, t('neededCubes')) + (bt.batches != null ? kpi(bt.batches, t('batches')) : kpi(bdiLtr(S.m3PerSet + ' m³'), t('all'))) + '</div>';
+    if (!m) { $('#clOut').innerHTML = ''; return; }
+    if (!isFinite(vol) || vol <= 0) { $('#clOut').innerHTML = '<div class="msg warn">' + t('warnVol') + '</div>'; return; }
+    const cap = (cr.ok && cr.value > 0) ? cr.value : null;
+    const gv = id => { const r = parseNumStrict($(id).value); return r.ok ? r.value : null; };
+    const mc = moistureCorrection(m, { sand: gv('#moS'), gravel1: gv('#moG1'), gravel2: gv('#moG2'), absSand: gv('#moAS'), absGravel1: gv('#moAG1'), absGravel2: gv('#moAG2') });
+    const op = {};                       // v2.13: operating weight per m3, same keys as the material rows
+    mc.parts.forEach(p => { op[p.key] = p.corrected; });
+    if (mc.water) op.water = mc.water.corrected;
+    const hasOp = mc.parts.length > 0;
+    const bt = calcBatch(m, vol, S.m3PerSet, S.cubesPerSet, cap);
+    let warns = '';
+    if (cap && cap > vol) warns += '<div class="msg warn">' + t('warnCap') + '</div>';
+    if (m.water_ext_l != null && m.water_ext_l > 0) warns += '<div class="msg warn">' + t('warnExt') + '</div>';
+    if (m.admixture2_l != null && m.admixture2_l > 0) warns += '<div class="msg warn">' + t('warnAdm2') + '</div>';
+    let h = warns + '<h3>' + t('materials') + ' · ' + bdiLtr(fmtNum(vol, 2)) + ' m³</h3><div class="tbl"><table>';
+    if (hasOp) h += '<thead><tr><th></th><th class="n">' + t('designW') + '</th><th class="n">' + t('opW') + '</th></tr></thead>';
+    h += '<tbody>';
+    bt.rows.forEach(r => {
+      const d = r[1] != null ? bdiLtr(fmtNum(r[1] * vol, 0) + ' ' + r[2]) : '-';
+      h += '<tr><th>' + t(r[0]) + '</th><td class="n">' + d + '</td>';
+      if (hasOp) h += '<td class="n">' + (op[r[0]] != null ? '<b>' + bdiLtr(fmtNum(op[r[0]] * vol, 0) + ' ' + r[2]) + '</b>' : '—') + '</td>';
+      h += '</tr>';
+    });
+    h += '</tbody></table></div>';
+    if (hasOp) h += '<div class="note">' + t('opColNote') + '</div>';
+    h += '<div class="kpis" style="margin-top:10px">' + kpi(bt.setsN, t('neededSets')) + kpi(S.clauseRef ? (samplingPlan(vol) || { cubes: bt.cubesN }).cubes : bt.cubesN, t('neededCubes')) + (bt.batches != null ? kpi(bt.batches, t('batches')) : kpi(bdiLtr(S.m3PerSet + ' m³'), t('all'))) + '</div>';
     if (bt.batchRows) {
-      h += '<h3>' + t('perBatch') + ' · ' + bdiLtr(fmtNum(bt.cap, 2)) + ' m³</h3><div class="tbl"><table><tbody>';
-      bt.batchRows.forEach(r => { h += '<tr><th>' + t(r[0]) + '</th><td class="n">' + (r[1] != null ? bdiLtr(fmtNum(r[1], 1) + ' ' + r[2]) : '-') + '</td></tr>'; });
+      h += '<h3>' + t('perBatch') + ' · ' + bdiLtr(fmtNum(bt.cap, 2)) + ' m³</h3><div class="tbl"><table>';
+      if (hasOp) h += '<thead><tr><th></th><th class="n">' + t('designW') + '</th><th class="n">' + t('opW') + '</th></tr></thead>';
+      h += '<tbody>';
+      bt.batchRows.forEach(r => {
+        const d = r[1] != null ? bdiLtr(fmtNum(r[1], 1) + ' ' + r[2]) : '-';
+        h += '<tr><th>' + t(r[0]) + '</th><td class="n">' + d + '</td>';
+        if (hasOp) h += '<td class="n">' + (op[r[0]] != null ? '<b>' + bdiLtr(fmtNum(op[r[0]] * bt.cap, 1) + ' ' + r[2]) + '</b>' : '—') + '</td>';
+        h += '</tr>';
+      });
       h += '</tbody></table></div>';
     }
+    h += '<div class="row-actions" style="margin-top:10px"><button class="btn sec small" id="clSheet">' + t('runSheet') + '</button></div>';
     const vc = mixVolumeCheck(m, S.matSG);
     if (vc) {
       h += '<h3>' + t('volCheck') + '</h3><div class="tbl"><table><tbody>'
@@ -1536,6 +1690,8 @@ async function renderCalc(main) {
     h += '<div class="note">' + t('tolTitle') + ': ' + t('tolNote') + '</div>';
     h += '<div class="msg warn">' + t('ecpNote') + '</div>';
     $('#clOut').innerHTML = h;
+    const sb = $('#clSheet');
+    if (sb) sb.onclick = () => openRunSheet({ mix: m, vol: vol, bt: bt, mc: mc, op: op, hasOp: hasOp, plant: plants.find(x => x.id === ($('#clPlant') ? $('#clPlant').value : '')) });
   };
   let aggFree = null; // net free water on the aggregate, L/m3 (positive = surplus), shared with the water balance card
   const moistOut = () => {
@@ -1565,7 +1721,24 @@ async function renderCalc(main) {
     };
     if (clPlant.value) { const pl = plants.find(x => x.id === clPlant.value); if (pl && !$('#clCap').value) { $('#clCap').value = pl.mixer_m3; } }
   }
-  ['moS', 'moG1', 'moG2', 'moAS', 'moAG1', 'moAG2'].forEach(id => { $('#' + id).oninput = moistOut; });
+  // v2.13.1: remember the last mix and volume; moisture is restored only while it is still fresh (same validity window as the readings log)
+  const MO_IDS = ['moS', 'moG1', 'moG2', 'moAS', 'moAG1', 'moAG2'];
+  function saveCalcInputs() {
+    const prev = S.calc || {};
+    const mo = {}; MO_IDS.forEach(id => { mo[id] = $('#' + id).value; });
+    const moChanged = JSON.stringify(mo) !== JSON.stringify(prev.mo || {});
+    const next = { mix: $('#clMix').value, vol: $('#clVol').value, mo: mo, moAt: moChanged ? Date.now() : (prev.moAt || 0) };
+    if (JSON.stringify(next) !== JSON.stringify(prev)) { S.calc = next; saveSettings(); }
+  }
+  (() => {
+    const c = S.calc; if (!c) return;
+    if (c.mix && mixes.some(m => m.id === c.mix)) $('#clMix').value = c.mix;
+    if (c.vol) $('#clVol').value = c.vol;
+    const fresh = c.moAt && (Date.now() - c.moAt) <= ((S.moistureStaleHours > 0 ? S.moistureStaleHours : 4) * 3600000);
+    if (fresh && c.mo) MO_IDS.forEach(id => { if (c.mo[id]) $('#' + id).value = c.mo[id]; });
+    if (c.mix || c.vol) out();
+  })();
+  ['moS', 'moG1', 'moG2', 'moAS', 'moAG1', 'moAG2'].forEach(id => { $('#' + id).oninput = out; }); // v2.13: out() calls moistOut() first, so the operating column follows the readings
   // moisture readings log: per aggregate, dated, sourced, approved before use; stale readings flagged
   const AGG_KEYS = ['sand', 'gravel1', 'gravel2'];
   const AGG_INPUTS = { sand: ['#moS', '#moAS'], gravel1: ['#moG1', '#moAG1'], gravel2: ['#moG2', '#moAG2'] };
@@ -1824,7 +1997,7 @@ async function renderMore(main) {
     + '<input type="file" id="sigFile" accept="image/*" style="display:none"></div>'
     + '<label>' + t('sigSlotT') + '</label><select id="sigSlot">' + [t('rpSigQC'), t('rpSigLab'), t('rpSigPM')].map((lb, i) => '<option value="' + i + '"' + (i === sigSlotIdx() ? ' selected' : '') + '>' + esc(lb) + '</option>').join('') + '</select>'
     + '<h3>' + t('ecpTitle') + ' <span class="badge warn">' + t('unverified') + '</span></h3><div class="msg warn">' + t('ecpNote') + '</div>'
-    + '<div class="row-actions"><button class="btn sec small" id="c88Btn">' + t('c88Apply') + '</button></div>'
+    + '<label>' + t('presetLbl') + '</label><select id="ecPreset"><option value="c88"' + (ecpPreset() === 'c88' ? ' selected' : '') + '>' + t('presetC88') + '</option><option value="default"' + (ecpPreset() === 'default' ? ' selected' : '') + '>' + t('presetDef') + '</option><option value="custom"' + (ecpPreset() === 'custom' ? ' selected' : '') + '>' + t('presetCustom') + '</option></select>'
     + (S.clauseRef ? '<div class="note">' + t('c88Ref') + ': ' + bdiLtr(S.clauseRef) + '</div>' : '')
     + '<div class="grid2"><div><label>' + t('ecSingle') + '</label><input id="ecS" type="text" inputmode="decimal" value="' + S.ecp.singleTestMinRatio + '"></div>'
     + '<div><label>' + t('ecCount') + '</label><input id="ecC" type="text" inputmode="numeric" value="' + S.ecp.movingAvgCount + '"></div>'
@@ -1971,9 +2144,14 @@ async function renderMore(main) {
     $('#vgNo', vb).onclick = closeModal;
     $('#vgOk', vb).onclick = () => { S.verification = 'verified'; S.verificationAt = nowIso(); S.verificationNote = $('#vgNote', vb).value.trim(); saveSettings(); closeModal(); toast(t('saved')); render(); };
   };
-  $('#c88Btn').onclick = () => {
-    S.ecp = { singleTestMinRatio: 0.90, movingAvgCount: 3, movingAvgMinRatio: 1.0, outlierRatio: S.ecp.outlierRatio, minSpecimens: 3 };
-    S.ecpUserSet = true; S.clauseRef = CLAUSE_REF; saveSettings(); toast(t('c88Applied')); render();
+  $('#ecPreset').onchange = e => {
+    const v = e.target.value;
+    if (v === 'c88') {
+      S.ecp = { singleTestMinRatio: 0.90, movingAvgCount: 3, movingAvgMinRatio: 1.0, outlierRatio: S.ecp.outlierRatio, minSpecimens: 3 };
+      S.ecpUserSet = true; S.clauseRef = CLAUSE_REF; saveSettings(); toast(t('c88Applied')); render();
+    } else if (v === 'default') {
+      S.ecp = Object.assign({}, ECP_DEFAULTS); S.ecpUserSet = false; delete S.clauseRef; saveSettings(); toast(t('saved')); render();
+    }
   };
   $('#stSave').onclick = () => {
     S.lang = $('#stLang').value; S.theme = $('#stTheme').value;
@@ -1992,6 +2170,7 @@ async function renderMore(main) {
     };
     // limits count as user-entered only once they differ from the shipped defaults
     if (JSON.stringify(S.ecp) !== JSON.stringify(ECP_DEFAULTS)) S.ecpUserSet = true;
+    if (S.clauseRef === CLAUSE_REF && !(S.ecp.singleTestMinRatio === 0.90 && S.ecp.movingAvgCount === 3 && S.ecp.movingAvgMinRatio === 1.0 && S.ecp.minSpecimens === 3)) delete S.clauseRef; // v2.13.4: edited by hand, no longer the clause values
     S.unitsSet = true; // saving settings confirms the chosen units
     S.m3PerSet = m3r.ok ? Math.round(m3r.value) : SET_DEFAULTS.m3PerSet;
     const sgIn = { cement: parseNumStrict($('#sgC').value), sand: parseNumStrict($('#sgS').value), g1: parseNumStrict($('#sgG1').value), g2: parseNumStrict($('#sgG2').value) };
@@ -2366,7 +2545,7 @@ function showConflicts(conflicts, stats) {
 }
 
 // ---------- app version + update flow ----------
-const APP_VERSION = 'v2.12.7';
+const APP_VERSION = 'v2.13.6';
 function showUpdateBanner() {
   if (document.getElementById('updBar')) return;
   const ar = S.lang !== 'en', d = document.createElement('div');
