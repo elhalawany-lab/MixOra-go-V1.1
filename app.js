@@ -111,7 +111,7 @@ function saveSettings() { localStorage.setItem('mixora-go-settings', JSON.string
 // ---------- i18n ----------
 const STR = {
   ar: {
-    home: 'الرئيسية', sets: 'المكعبات', mixes: 'الخلطات', calc: 'الحاسبة', more: 'المزيد',
+    home: 'الرئيسية', sets: 'المكعبات', mixes: 'الخلطات', calc: 'الحاسبة', predict: 'التوقع', more: 'المزيد',
     dueToday: 'مستحق الكسر اليوم', upcoming: 'قادم قريبًا', totalSets: 'التواريخ', tested: 'كسر مُدخل', avg28: 'متوسط 28 يوم',
     newSet: 'تاريخ جديد', newMix: 'خلطة جديدة', save: 'حفظ', cancel: 'إلغاء', del: 'حذف', edit: 'تعديل',
     date: 'التاريخ', mix: 'الخلطة', project: 'المشروع', label: 'الكود', count: 'عدد المكعبات', notes: 'ملاحظات',
@@ -291,7 +291,7 @@ const STR = {
     estBadge: 'تقديري'
   },
   en: {
-    home: 'Home', sets: 'Cubes', mixes: 'Mixes', calc: 'Calculator', more: 'More',
+    home: 'Home', sets: 'Cubes', mixes: 'Mixes', calc: 'Calculator', predict: 'Prediction', more: 'More',
     dueToday: 'Due for crushing today', upcoming: 'Coming soon', totalSets: 'Sets', tested: 'Results entered', avg28: '28-day average',
     newSet: 'New set', newMix: 'New mix', save: 'Save', cancel: 'Cancel', del: 'Delete', edit: 'Edit',
     date: 'Date', mix: 'Mix', project: 'Project', label: 'Code', count: 'Cubes count', notes: 'Notes',
@@ -1026,6 +1026,7 @@ function renderNav() {
     ['sets', svg('<path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5"/><path d="M12 13v8"/>'), t('sets')],
     ['mixes', svg('<path d="M9 3h6"/><path d="M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3"/>'), t('mixes')],
     ['calc', svg('<rect x="5" y="2" width="14" height="20" rx="2"/><path d="M8 7h8"/><path d="M8 12h.01M12 12h.01M16 12h.01M8 16h.01M12 16h.01M16 16h.01"/>'), t('calc')],
+    ['predict', svg('<path d="M3 17l6-6 4 4 7-7"/><path d="M14 8h6v6"/>'), t('predict')],
     ['more', svg('<circle cx="5" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="19" cy="12" r="1.4" fill="currentColor"/>'), t('more')]
   ];
   $('#bottomnav').innerHTML = tabs.map(x =>
@@ -2365,7 +2366,7 @@ function showConflicts(conflicts, stats) {
 }
 
 // ---------- app version + update flow ----------
-const APP_VERSION = 'v2.12.3';
+const APP_VERSION = 'v2.12.4';
 function showUpdateBanner() {
   if (document.getElementById('updBar')) return;
   const ar = S.lang !== 'en', d = document.createElement('div');
