@@ -142,7 +142,7 @@
   };
 
   async function renderPredict(main) {
-    main.innerHTML = '<div class="card"><div class="note">' + L('بنعاير الموديل على بياناتك...', 'Calibrating on your data...') + '</div></div>';
+    main.innerHTML = '<div class="card"><div class="note">' + L('بنظبط التقدير على بياناتك...', 'Calibrating on your data...') + '</div></div>';
     await new Promise(r => setTimeout(r, 30));
     let temp = DEF.temp, dens = DEF.dens;
     let sig = await dataSig();
@@ -152,26 +152,26 @@
     const opts = () => '<option value="">' + L('(إدخال يدوي)', '(manual)') + '</option>' + cal.mixes.map(m => '<option value="' + m.id + '">' + esc(m.name) + '</option>').join('');
     const calCard = () => {
       const k = cal.skip, sk = Object.keys(k).filter(x => k[x] > 0).map(x => k[x] + ' ' + why[x]).join(L('، ', ', '));
-      let h = '<h3>' + L('إيه اللي اتعاير عليه', 'What it was calibrated on') + '</h3><div class="note">'
+      let h = '<h3>' + L('التقدير مبني على إيه', 'What the estimate is based on') + '</h3><div class="note">'
         + L('معايرة على ' + cal.n + ' نتيجة مكعب من ' + cal.mixesUsed + ' خلطة (مكعب 150 فقط، بحرارة معالجة ' + temp + '°م مفترضة لكل النتايج).', 'Calibrated on ' + cal.n + ' cube results from ' + cal.mixesUsed + ' mixes (150 mm cubes only, assumed curing temperature ' + temp + '°C for all results).')
         + (cal.nRows && cal.nRows !== cal.n ? '<br>' + L('النتايج المتوسطة المحفوظة كقراءة واحدة (متوسط ٣ مكعبات) بتتوزن بعدد مكعباتها في المعايرة.', 'Averaged readings stored as one value (the mean of 3 cubes) are weighted by their cube count in the calibration.') : '')
         + (sk ? '<br>' + L('مستبعد: ', 'Left out: ') + sk + '.' : '') + '<br>';
-      if (cal.hold) h += L('الخطأ ده استكشافي مش متحقق: محسوب على نفس الـ' + cal.hold.n + ' نتيجة والـ' + cal.hold.mixes + ' خلطات اللي اتعايرت عليهم الإعدادات، فهو أفضل توفيق مش دقة معتمدة. RMSE ' + f0(cal.hold.rmse * KG) + ' كجم/سم² (' + f1(cal.hold.rmse) + ' MPa). قبل التعديل كان 69 كجم/سم² (6.8 MPa).', 'This error is exploratory, not validated: it is measured on the same ' + cal.hold.n + ' results from ' + cal.hold.mixes + ' mixes the settings were fitted on, so it is the best fit, not verified accuracy. RMSE ' + f0(cal.hold.rmse * KG) + ' kg/cm² (' + f1(cal.hold.rmse) + ' MPa). Before the change it was 69 kg/cm² (6.8 MPa).');
+      if (cal.hold) h += L('الخطأ ده استكشافي مش متحقق: محسوب على نفس الـ' + cal.hold.n + ' نتيجة والـ' + cal.hold.mixes + ' خلطات اللي اتعايرت عليهم الإعدادات، فهو أفضل توفيق مش دقة معتمدة. متوسط الخطأ ' + f0(cal.hold.rmse * KG) + ' كجم/سم² (' + f1(cal.hold.rmse) + ' MPa).', 'This error is exploratory, not validated: it is measured on the same ' + cal.hold.n + ' results from ' + cal.hold.mixes + ' mixes the settings were fitted on, so it is the best fit, not verified accuracy. Average error ' + f0(cal.hold.rmse * KG) + ' kg/cm² (' + f1(cal.hold.rmse) + ' MPa).');
       else h += L('عدد الخلطات المعايَر عليها أقل من 3، فمفيش اختبار خطأ بيتعرض.', 'Fewer than 3 calibration mixes, so no error test is shown.');
       return h + '</div>' + (recalNote ? '<div class="msg info">' + esc(recalNote) + '</div>' : '');
     };
     main.innerHTML = '<div class="card"><h2>' + L('توقع المقاومة', 'Strength prediction') + '</h2>'
-      + '<div class="msg warn"><b>' + L('استرشادي فقط: مش قبول ولا رفض، ومش مضمون.', 'Advisory only: not acceptance or rejection, no guarantee.') + '</b> ' + L('الموديل متدرب على خلطات أمريكية، والقرار للمكعبات الفعلية.', 'The model was trained on US mixes. Real cubes decide.') + '</div>'
-      + '<div class="msg info"><b>' + L('الموديل المعتمد في التقييم: الموديل القديم (BOxCrete).', 'The model the app relies on: the older BOxCrete model.') + '</b> ' + L('أي تقدير مقاومة في التطبيق بيطلع منه هو. بطاقة موديل المكعب تحت مرجعية بس ومش داخلة في أي تقييم.', 'Every strength estimate in the app comes from it. The cube card below is reference only and feeds no assessment.') + '</div>'
+      + '<div class="msg warn"><b>' + L('استرشادي فقط: مش قبول ولا رفض، ومش مضمون.', 'Advisory only: not acceptance or rejection, no guarantee.') + '</b> ' + L('التقدير مبني على بيانات خلطات عامة ومضبوط على نتايج مكعباتك، والقرار دايمًا للمكعبات الفعلية.', 'The estimate is based on general mix data and adjusted to your own cube results. The actual cubes always decide.') + '</div>'
+      + '<div class="msg info"><b>' + L('ده التقدير الوحيد اللي بيستخدمه البرنامج في أي توقع للمقاومة.', 'This is the only estimate the app uses for any strength prediction.') + '</b> ' + L('البطاقة اللي تحت للمقارنة والمراجعة بس، ومش داخلة في أي توقع أو تقييم.', 'The card below is for comparison and review only. It is not part of any prediction or assessment.') + '</div>'
       + '<label>' + L('خلطة محفوظة', 'Saved mix') + '</label><select id="pdMix">' + opts() + '</select>'
       + '<div id="pdFlag"></div>'
       + '<div class="grid2">' + inp('pdCem', L('أسمنت (كجم/م³)', 'Cement (kg/m³)'), '') + inp('pdWat', L('ماء الخلط الحر (لتر/م³)', 'Free mixing water (L/m³)'), '') + '</div>'
       + '<div class="grid2">' + inp('pdSand', L('رمل (كجم/م³)', 'Sand (kg/m³)'), '') + inp('pdAdm', L('مضاف (لتر/م³)', 'Admixture (L/m³)'), '') + '</div>'
       + '<div class="grid2">' + inp('pdS1', L('سن 1 (كجم/م³)', 'Stone 1 (kg/m³)'), '') + inp('pdS2', L('سن 2 (كجم/م³)', 'Stone 2 (kg/m³)'), '') + '</div>'
-      + '<div class="note">' + L('الموديل بيشوف سن 1 + سن 2 كركام كبير واحد. مفيش ماء خارجي في الحساب. كل الخانات مطلوبة.', 'The model sees stone 1 + stone 2 as one coarse aggregate. External water is not included. All fields are required.') + '</div>'
+      + '<div class="note">' + L('الحساب بيعتبر سن 1 + سن 2 كركام خشن واحد. الماء الخارجي مش داخل في الحساب. كل الخانات مطلوبة.', 'The calculation treats stone 1 + stone 2 as one coarse aggregate. External water is not included. All fields are required.') + '</div>'
       + '<h3 style="margin-top:12px">' + L('افتراضات (غيّرها لو عارفها)', 'Assumptions (change if you know them)') + '</h3>'
       + '<div class="grid2">' + inp('pdTemp', L('حرارة المعالجة °م', 'Curing temperature °C'), temp) + inp('pdDens', L('كثافة المضاف (جم/مل)', 'Admixture density (g/mL)'), dens) + '</div>'
-      + '<div class="note">' + L('الموديل بيستخدم حرارة المعالجة (حرارة حوض أو مكان حفظ المكعبات)، مش حرارة الصب. القيمة الافتراضية ' + DEF.temp + '°م هي الأكثر شيوعًا في بيانات تدريبه، ومش حرارة مسجلة عندك. الكثافة ' + DEF.dens + ' افتراض من توثيق الموديل لمنتجات البولي كربوكسيلات، مش كثافة منتجك.', 'The model uses curing temperature (tank or storage temperature of the cubes), not pour temperature. The default ' + DEF.temp + '°C is the most common in its training data, not a temperature recorded by you. Density ' + DEF.dens + ' is the model documentation default for polycarboxylate products, not your product.') + '</div>'
+      + '<div class="note">' + L('الحساب بيستخدم حرارة المعالجة (حرارة حوض أو مكان حفظ المكعبات)، مش حرارة الصب. القيمة الافتراضية ' + DEF.temp + '°م هي الأكثر شيوعًا في البيانات اللي التقدير مبني عليها، ومش حرارة مسجلة عندك. الكثافة ' + DEF.dens + ' قيمة افتراضية لمنتجات البولي كربوكسيلات، مش كثافة منتجك.', 'The calculation uses curing temperature (tank or storage temperature of the cubes), not pour temperature. The default ' + DEF.temp + '°C is the most common in the data the estimate is based on, not a temperature recorded by you. Density ' + DEF.dens + ' is a default for polycarboxylate products, not your product.') + '</div>'
       + '<button class="btn block" id="pdGo" style="margin-top:8px">' + L('توقع', 'Predict') + '</button><div id="pdGate"></div></div>'
       + '<div id="pdOut"></div>'
       + '<div class="card" id="pdCalCard"></div>'
@@ -234,7 +234,7 @@
       const c = [v.cem, 0, 0, v.wat, v.adm * dens, v.sand, v.s1 + v.s2, 2, temp];
       const r7 = oneFull(cal.P, c, 7), r28 = oneFull(cal.P, c, 28);
       const warn = [];
-      if (v.wat / v.cem > 0.5) warn.push(L('نسبة ماء/أسمنت ' + f1(v.wat / v.cem) + ' أعلى من نطاق تدريب الموديل (٠٫٥)', 'w/c ' + f1(v.wat / v.cem) + ' is above the model training range (0.5)'));
+      if (v.wat / v.cem > 0.5) warn.push(L('نسبة ماء/أسمنت ' + f1(v.wat / v.cem) + ' أعلى من النطاق اللي التقدير مبني عليه (٠٫٥)', 'w/c ' + f1(v.wat / v.cem) + ' is above the range the estimate is based on (0.5)'));
       const card = (age, r) => {
         const sdK = r.sd * KG, lo = Math.max(0, r.mean - Z95 * r.sd), hi = r.mean + Z95 * r.sd;
         return '<div class="card"><h3>' + L('بعد ' + age + ' يوم', 'At ' + age + ' days') + '</h3>'
@@ -244,7 +244,7 @@
           + '</div></div>';
       };
       $('#pdOut').innerHTML = card(7, r7) + card(28, r28)
-        + '<div class="note" style="margin:0 4px 8px">' + L('حرارة المعالجة المستخدمة: ' + temp + '°م (افتراض). الخطأ الملاحظ على بياناتك مكتوب تحت في "إيه اللي اتعاير عليه".', 'Curing temperature used: ' + temp + '°C (assumed). The observed error on your data is shown below under "What it was calibrated on".') + '</div>'
+        + '<div class="note" style="margin:0 4px 8px">' + L('حرارة المعالجة المستخدمة: ' + temp + '°م (افتراض). الخطأ الملاحظ على بياناتك مكتوب تحت في "التقدير مبني على إيه".', 'Curing temperature used: ' + temp + '°C (assumed). The observed error on your data is shown below under "What the estimate is based on".') + '</div>'
         + (warn.length ? '<div class="msg warn">' + warn.map(esc).join('<br>') + '</div>' : '');
     };
   }
@@ -314,9 +314,9 @@
     const ident0 = ids.length >= 3 && wcs.length >= 2 && spread >= 0.03 && eff >= 5;
     const ident = ident0 && !!hold && hold.rmse <= 8;
     const span = wcs.length > 1 ? (wcs[0].toFixed(3) + L(' لـ', ' to ') + wcs[wcs.length - 1].toFixed(3)) : '';
-    let h = '<h3>' + L('موديل المكعب (أبرامز) — مرجعي', 'Cube model (Abrams) — reference only') + ' <span class="badge mut">' + L('مش داخل في التقييم', 'not used in the assessment') + '</span></h3>'
-      + '<div class="note">' + L('الأرقام هنا للمقارنة والمراجعة بس. التقييم وتقدير المقاومة المعتمد في التطبيق بيطلعوا من الموديل القديم، مش من هنا.', 'The numbers here are for comparison and review only. The assessment and the approved strength estimate come from the older model, not from here.') + '</div>'
-      + '<div class="note">' + L('المعادلة: المقاومة = A × B^(−ماء/أسمنت). الماء هنا = ماء الخلط + الماء الخارجي. نوع الأسمنت بيتاخد من الخلطة. المضاف وحرارة المعالجة بيتسجلوا بس مش داخلين في المعادلة لحد ما يبقى عندنا بيانات كفاية لهم.', 'Equation: strength = A × B^(−w/c). Water here = mixing water + external water. Cement type comes from the mix. Admixture and curing temperature are recorded but not in the equation until there is enough data for them.') + '</div>';
+    let h = '<h3>' + L('تقدير من نتايج مكعباتك — للمراجعة فقط', 'Estimate from your own cube results — review only') + ' <span class="badge mut">' + L('مش داخل في التقييم', 'not used in the assessment') + '</span></h3>'
+      + '<div class="note">' + L('الأرقام هنا للمقارنة والمراجعة بس. التقييم والتوقع اللي فوق مش بيعتمدوا عليها.', 'The numbers here are for comparison and review only. The assessment and the prediction above do not depend on them.') + '</div>'
+      + '<div class="note">' + L('الفكرة: كل ما نسبة الماء للأسمنت تقل، المقاومة بعد ٢٨ يوم تزيد. الماء هنا = ماء الخلط + الماء الخارجي. نوع الأسمنت بيتاخد من الخلطة. المضاف وحرارة المعالجة بيتسجلوا بس مش داخلين في الحساب لحد ما يبقى عندنا بيانات كفاية لهم.', 'The idea: the lower the water/cement ratio, the higher the 28-day strength. Water here = mixing water + external water. Cement type comes from the mix. Admixture and curing temperature are recorded but not used in the calculation until there is enough data for them.') + '</div>';
     if (!r28.length) {
       h += '<div class="msg warn">' + L('مفيش نتايج ٢٨ يوم مربوطة بخلطة، فمفيش معايرة.', 'No 28-day results linked to a mix, so nothing to calibrate.') + '</div>';
     } else if (!ident && ident0 && hold) {
@@ -329,22 +329,22 @@
       h += '<div class="msg warn"><b>' + L('العلاقة مش متحددة من البيانات المربوطة، فمفيش توقع.', 'The relation is not identified by the linked data, so there is no prediction.') + '</b><br>'
         + L('المعايرة على ' + r28.length + ' نتيجة ٢٨ يوم من ' + ids.length + ' خلطة، ونسبة الماء/الأسمنت بين ' + span + '.',
           'Calibrated on ' + r28.length + ' 28-day results from ' + ids.length + ' mixes, with w/c between ' + span + '.')
-        + '<br>' + L('أفضل منحنى اتظبط بيغيّر التوقع ' + f1(eff) + ' MPa بس عبر المدى ده، واختلاف النتايج جوه الخلطة الواحدة حوالي ' + f1(sd) + ' MPa. يعني التأثير اللي بنحاول نقيسه أصغر من الضوضاء، وأي رقم يطلع من المنحنى ده هو متوسط عام مش توقع.',
-          'The best fitted curve changes its prediction by only ' + f1(eff) + ' MPa across that range, while results inside one mix differ by about ' + f1(sd) + ' MPa. The effect we are trying to measure is smaller than the noise, so any number from this curve is a general average, not a prediction.')
+        + '<br>' + L('أفضل منحنى اتظبط بيغيّر التوقع ' + f1(eff) + ' MPa بس عبر المدى ده، واختلاف النتايج جوه الخلطة الواحدة حوالي ' + f1(sd) + ' MPa. يعني التأثير اللي بنحاول نقيسه أصغر من التذبذب، وأي رقم يطلع من المنحنى ده هو متوسط عام مش توقع.',
+          'The best fitted curve changes its prediction by only ' + f1(eff) + ' MPa across that range, while results inside one mix differ by about ' + f1(sd) + ' MPa. The effect we are trying to measure is smaller than the scatter, so any number from this curve is a general average, not a prediction.')
         + '<br>' + L('عشان يبقى فيه توقع، محتاج نتايج مربوطة بخلطات نسب مياهها مختلفة (٣ خلطات على الأقل، وفرق في w/c لا يقل عن 0.03، وتأثير متوقع لا يقل عن 5 MPa).',
           'For a prediction, results must be linked to mixes whose w/c differs (at least 3 mixes, a w/c spread of 0.03 or more, and an expected effect of at least 5 MPa).')
         + '</div>';
     } else {
-      h += '<div class="note">' + L('معايرة على ' + r28.length + ' نتيجة ٢٨ يوم من ' + ids.length + ' خلطة (نسبة الماء/الأسمنت من ' + span + '). A = ' + f1(f.A) + '، B = ' + f.B.toFixed(3) + '، والتأثير عبر المدى ' + f1(eff) + ' MPa.',
-        'Calibrated on ' + r28.length + ' 28-day results from ' + ids.length + ' mixes (w/c ' + span + '). A = ' + f1(f.A) + ', B = ' + f.B.toFixed(3) + ', effect across the range ' + f1(eff) + ' MPa.')
+      h += '<div class="note">' + L('معايرة على ' + r28.length + ' نتيجة ٢٨ يوم من ' + ids.length + ' خلطة (نسبة الماء/الأسمنت من ' + span + '). التأثير عبر المدى ' + f1(eff) + ' MPa.',
+        'Calibrated on ' + r28.length + ' 28-day results from ' + ids.length + ' mixes (w/c ' + span + '). Effect across the range ' + f1(eff) + ' MPa.')
         + '<br>' + L('أنواع الأسمنت في المعايرة: ' + types.join('، ') + '. اختلاف النتايج جوه الخلطة الواحدة حوالي ' + f1(sd) + ' MPa.', 'Cement types in the calibration: ' + types.join(', ') + '. Results inside one mix differ by about ' + f1(sd) + ' MPa.')
-        + (hold ? '<br>' + L('الخطأ الملاحظ (شيل خلطة كاملة): RMSE ' + f0(hold.rmse * KG) + ' كجم/سم² (' + f1(hold.rmse) + ' MPa) على ' + hold.n + ' نتيجة من ' + hold.mixes + ' خلطة.', 'Observed error (whole mix held out): RMSE ' + f0(hold.rmse * KG) + ' kg/cm² (' + f1(hold.rmse) + ' MPa) on ' + hold.n + ' results from ' + hold.mixes + ' mixes.') : '')
+        + (hold ? '<br>' + L('متوسط الخطأ لما نشيل خلطة كاملة ونتوقعها: ' + f0(hold.rmse * KG) + ' كجم/سم² (' + f1(hold.rmse) + ' MPa) على ' + hold.n + ' نتيجة من ' + hold.mixes + ' خلطة.', 'Average error when a whole mix is left out and predicted: ' + f0(hold.rmse * KG) + ' kg/cm² (' + f1(hold.rmse) + ' MPa) on ' + hold.n + ' results from ' + hold.mixes + ' mixes.') : '')
         + '</div>';
     }
     if (r28.length) {
       h += '<div class="grid2"><div><label>' + L('أسمنت (كجم/م³)', 'Cement (kg/m³)') + '</label><input id="abCem" type="text" inputmode="decimal"></div>'
         + '<div><label>' + L('ماء كلي (لتر/م³)', 'Total water (L/m³)') + '</label><input id="abWat" type="text" inputmode="decimal"></div></div>'
-        + '<button class="btn block sec" id="abGo"' + (ident ? '' : ' disabled') + '>' + L('احسب بموديل المكعب', 'Calculate with the cube model') + '</button>'
+        + '<button class="btn block sec" id="abGo"' + (ident ? '' : ' disabled') + '>' + L('احسب من نتايج مكعباتي', 'Calculate from my cube results') + '</button>'
         + '<div id="abOut"></div>';
     }
     const el = $('#pdCubeCard'); if (!el) return;
