@@ -289,53 +289,89 @@
   seedPlantMixes = async function () { await orig(); try { await excludeCubes(); } catch (e) { console.warn('exclude low cubes', e); } };
 })();
 
-/* v2.12.3: the 250/325 mix water was the Excel design free-water figure (168 L/m3, absorption not counted).
-   The client confirmed his real batching figure is 195 L/m3 (his batched mixes sit at 190-200 L), 6 Dec 2026.
-   Only the water changes; w/c is recomputed from it. A real batching ticket can replace the figure later. */
+/* v2.12.5: the 195 L figure on 250/325 and 200/300 is a provisional estimate taken from his other batches
+   (his batched mixes sit at 190-200 L). It is NOT a batching-ticket figure and NOT the Excel design value
+   (168 L/m3 for 250/325, 181 L/m3 for 200/300). Nothing is written automatically any more: the three figures
+   are shown side by side, and any relabel or repair shows the exact before/after and waits for a go-ahead.
+   Existing water values, notes and logs stay exactly as they are. */
 (function () {
-  const KEY = 'mixora-water-250-325-v1', LOG = 'mixora-water250log-v1', MID = 'imp-mix-c25-325';
-  const NEWW = 195;
-  const NOTE = 'تحديث ٦/١٢/٢٠٢٦: الماء اتغيّر من ١٦٨ (ماء حر تصميم إكسل، ماء الامتصاص غير محسوب) لـ١٩٥ لتر/م³ — ده رقم الخلط الفعلي عند العميل (خلطاته الحقيقية ١٩٠–٢٠٠ لتر). لو وصلت تذكرة الخلط الفعلية، الرقم الدقيق منها يحل محل ١٩٥.';
-  async function fixWater() {
-    if (localStorage.getItem(KEY)) return;
-    const mixes = await dbAllRaw('mixes');
-    const m = mixes.find(x => x.id === MID);
-    if (!m) { localStorage.setItem(KEY, '1'); return; }
-    const cem = Number(m.cement_kg) || 0;
-    const wc = cem > 0 ? Math.round((NEWW / cem) * 10000) / 10000 : m.wc;
-    const notes = String(m.notes || '');
-    await dbPut('mixes', Object.assign({}, m, {
-      water_l: NEWW, wc: wc, updated_at: nowIso(),
-      notes: notes.indexOf('الماء اتغيّر') >= 0 ? notes : (notes ? notes + ' | ' + NOTE : NOTE)
-    }));
-    localStorage.setItem(LOG, JSON.stringify({ mix: MID, from: m.water_l, to: NEWW, wc_from: m.wc, wc_to: wc }));
-    localStorage.setItem(KEY, '1');
+  const LOG = 'mixora-water-review-log-v1', APPLIED = 'mixora-water-review-applied-v1';
+  const EST = 195;
+  const ITEMS = [
+    { id: 'imp-mix-c25-325', mix: '250/325', design: 168 },
+    { id: 'imp-mix-c20-300', mix: '200/300', design: 181 }
+  ];
+  const correction = (it) => 'تصحيح ٧/١٢/٢٠٢٦: الرقم 195 لتر/م³ تقدير مؤقت من دفعاتك التانية (190–200 لتر) — مش رقم تذكرة خلط ومش قيمة تصميم الإكسل (' + it.design + ' لتر). الجملة اللي فوق وصفت 195 بأنه رقم الخلط الفعلي، والصح إنه تقدير مؤقت لحد ما توصل تذكرة الخلط، وساعتها رقم التذكرة هو اللي يتحط.';
+  function appliedMap() { try { return JSON.parse(localStorage.getItem(APPLIED) || '{}') || {}; } catch (e) { return {}; } }
+  function markApplied(id) { const a = appliedMap(); a[id] = nowIso(); localStorage.setItem(APPLIED, JSON.stringify(a)); }
+  function pushLog(entry) { let arr = []; try { arr = JSON.parse(localStorage.getItem(LOG) || '[]') || []; } catch (e) { arr = []; } arr.push(entry); localStorage.setItem(LOG, JSON.stringify(arr)); }
+  function noteOf(m) { return String((m && m.notes) || ''); }
+  function afterNote(it, m) {
+    const cur = noteOf(m);
+    if (cur.indexOf('تصحيح ٧/١٢/٢٠٢٦') >= 0) return cur;
+    return cur ? cur + ' | ' + correction(it) : correction(it);
   }
-  const orig = seedPlantMixes;
-  seedPlantMixes = async function () { await orig(); try { await fixWater(); } catch (e) { console.warn('250/325 water', e); } };
-})();
-
-/* v2.12.3: the 200/300 mix water was also an Excel design figure (181 L/m3). His batched mixes sit at 190-200 L,
-   and this mix has 28-day cube results (متوسط ٢٨ يوم — 200/300). 195 L here too, same reasoning as 250/325. */
-(function () {
-  const KEY = 'mixora-water-200-300-v1', LOG = 'mixora-water200log-v1', MID = 'imp-mix-c20-300';
-  const NEWW = 195;
-  const NOTE = 'تحديث ٦/١٢/٢٠٢٦: الماء اتغيّر من ١٨١ (ماء حر تصميم إكسل) لـ١٩٥ لتر/م³ — رقم الخلط الفعلي عند العميل (خلطاته الحقيقية ١٩٠–٢٠٠ لتر). لو وصلت تذكرة الخلط الفعلية، الرقم الدقيق منها يحل محل ١٩٥.';
-  async function fixWater() {
-    if (localStorage.getItem(KEY)) return;
-    const mixes = await dbAllRaw('mixes');
-    const m = mixes.find(x => x.id === MID);
-    if (!m) { localStorage.setItem(KEY, '1'); return; }
-    const cem = Number(m.cement_kg) || 0;
-    const wc = cem > 0 ? Math.round((NEWW / cem) * 10000) / 10000 : m.wc;
-    const notes = String(m.notes || '');
-    await dbPut('mixes', Object.assign({}, m, {
-      water_l: NEWW, wc: wc, updated_at: nowIso(),
-      notes: notes.indexOf('الماء اتغيّر') >= 0 ? notes : (notes ? notes + ' | ' + NOTE : NOTE)
-    }));
-    localStorage.setItem(LOG, JSON.stringify({ mix: MID, from: m.water_l, to: NEWW, wc_from: m.wc, wc_to: wc }));
-    localStorage.setItem(KEY, '1');
+  async function cardHtml() {
+    const all = await dbAllRaw('mixes');
+    const done = appliedMap();
+    let h = '<div class="card"><h2>مراجعة مية الخلطة (تقدير مؤقت)</h2>'
+      + '<div class="note">الرقم 195 لتر/م³ على 250/325 و200/300 تقدير مؤقت من دفعاتك التانية، مش رقم تذكرة ومش تصميم الإكسل. المية نفسها مش هتتغير لوحدها: اللي هيحصل بس إننا نضيف سطر تصحيح على ملاحظة الخلطة يوضّح الفرق بين التلات أرقام. راجع قبل/بعد وبعدها قرر.</div>';
+    for (const it of ITEMS) {
+      const m = all.find(x => x.id === it.id);
+      if (!m) continue;
+      const cur = noteOf(m);
+      const after = afterNote(it, m);
+      const isDone = !!done[it.id] || cur.indexOf('تصحيح ٧/١٢/٢٠٢٦') >= 0;
+      h += '<div class="list-item" style="display:block"><div class="li-main"><div class="li-title">' + esc(it.mix) + '</div>'
+        + '<div class="li-sub">المسجّل دلوقتي: <bdi dir="ltr">' + esc(m.water_l != null ? m.water_l : '-') + '</bdi> لتر/م³ (تقدير مؤقت) · تصميم الإكسل: <bdi dir="ltr">' + it.design + '</bdi> · تذكرة الخلط: مفيش</div></div>'
+      if (isDone) {
+        h += '<div class="note"><b>اتطبق التصحيح على الخلطة دي.</b> المية نفسها ما اتلمستش، والملاحظة فيها سطر التصحيح.</div>';
+      } else {
+        h += '<div class="note" style="margin-top:8px"><b>قبل:</b><br>' + esc(cur || '—') + '</div>'
+          + '<div class="note" style="margin-top:6px"><b>بعد:</b><br>' + esc(after) + '</div>'
+          + '<div class="row-actions"><button class="btn sec small" data-wr-apply="' + esc(it.id) + '">طبّق التصحيح على الخلطة دي</button></div>';
+      }
+      h += '</div>';
+    }
+    h += '<div class="note">سجل التعديلات محفوظ في المتصفح (old → new)، وقيمة المية نفسها ما اتلمستش.</div></div>';
+    return h;
   }
-  const orig = seedPlantMixes;
-  seedPlantMixes = async function () { await orig(); try { await fixWater(); } catch (e) { console.warn('200/300 water', e); } };
+  async function applyOne(id) {
+    const it = ITEMS.find(x => x.id === id); if (!it) return;
+    const all = await dbAllRaw('mixes');
+    const m = all.find(x => x.id === id); if (!m) return;
+    const before = noteOf(m);
+    const after = afterNote(it, m);
+    if (after === before) { markApplied(id); return; }
+    await dbPut('mixes', Object.assign({}, m, {
+      notes: after,
+      water_src: 'estimate',
+      water_est_l: EST,
+      water_design_l: it.design,
+      updated_at: nowIso()
+    }));
+    pushLog({ at: nowIso(), mix: id, name: it.mix, field: 'notes', from: before, to: after, water_l_before: m.water_l, water_l_after: m.water_l, water_unchanged: true });
+    markApplied(id);
+  }
+  function bind(main) {
+    main.querySelectorAll('[data-wr-apply]').forEach(b => {
+      b.onclick = async () => {
+        const id = b.getAttribute('data-wr-apply');
+        if (!confirm('هيتضاف سطر تصحيح على ملاحظة الخلطة بس. قيمة المية مش هتتغير. تكمل؟')) return;
+        b.disabled = true;
+        try { await applyOne(id); } catch (e) { console.warn('water review apply', e); }
+        go('more');
+      };
+    });
+  }
+  const orig = renderMore;
+  renderMore = async function (main) {
+    await orig(main);
+    try {
+      const wrap = document.createElement('div');
+      wrap.innerHTML = await cardHtml();
+      const card = wrap.firstElementChild;
+      if (card) { main.insertBefore(card, main.children[1] || null); bind(main); }
+    } catch (e) { console.warn('water review', e); }
+  };
 })();
