@@ -201,7 +201,7 @@ const STR = {
     c88BelowFcu: 'نتائج تحت fcu', c88Floor: 'نتائج تحت 90% من fcu', c88Share: 'نسبة النتائج الفاشلة', c88Run: 'المتوسط المتحرك',
     c88ShareOk: 'نسبة الفاشل ضمن 5% (حسب القيم المدخلة)', c88ShareBad: 'نسبة الفاشل أعلى من 5%', c88FloorOk: 'لا نتيجة تحت 90% من fcu', c88FloorBad: 'يوجد نتيجة تحت 90% من fcu',
     c88RunOk: 'المتوسط المتحرك غير أقل من fcu', c88RunBad: 'المتوسط المتحرك أقل من fcu',
-    c88Apply: 'تعبئة قيم بند 8-8', c88Applied: 'اتعبت القيم: منفرد 90%، متوسط متحرك 100%، حد أدنى 3 مكعبات (مرجع: بند 8-8). التقييم لسه غير معتمد لحد ما تعتمده.',
+    c88Apply: 'تعبئة قيم الفحص المبدئي (مرجع جزئي: ECP 8-8)', c88Applied: 'اتعبت القيم: منفرد 90%، متوسط متحرك 100%، حد أدنى 3 مكعبات (فحص مبدئي، مرجع جزئي: ECP 8-8). التقييم لسه غير معتمد لحد ما تعتمده.',
     c88Ref: 'مرجع الحدود', c88Samp: 'برنامج أخذ العينات (جدول 8-2-c)', c88SampOut: 'عدد المكعبات', c88D7: 'عند 7 أيام', c88D28: 'عند 28 يوم',
     c88SampNote: '6 مكعبات لأول 50 م³ ثم 6 لكل 100 م³ إضافية أو جزء منها، نصفها 7 أيام ونصفها 28 يوم.',
     technician: 'الفني',
@@ -295,7 +295,7 @@ const STR = {
     rpCast: 'تاريخ الصب', rpAgeDay: 'العمر (يوم)', rpKn: 'الحمل kN', rpLimSingle: 'الحد الأدنى للعينة المنفردة', rpLimAvg: 'الحد الأدنى للمتوسط', rpLimOut: 'حد العينة الشاذة', rpSamples: 'عينات',
     rpBelow: 'أقل من الحدود', rpPct: '٪ المستهدف', rpDiagDefault: 'مطابق للمواصفات', sfDiagHint: 'اكتب التشخيص بنفسك (اختياري). لو سيبته فاضي هيظهر في التقرير: مطابق للمواصفات', rpDiagEdit: 'نص التشخيص في التقرير (تقدر تعدله قبل الطباعة أو الـ PDF)', rpDiagReset: 'رجوع للنص التلقائي', rpSigQC: 'مهندس الجودة QC', rpSigLab: 'المعمل Lab', rpSigPM: 'مدير المشروع PM', rpUnit: 'بوحدة', rpNoLogo: '',
     draftMsg: 'فيه قيم اتكتبت ومتحفظتش', draftSave: 'حفظ القيم', draftDrop: 'تجاهل',
-    presetLbl: 'معايير القبول', presetC88: 'ECP 203-2025 بند 8-8', presetDef: 'القيم الافتراضية (غير معتمدة)', presetCustom: 'مخصص (القيم تحت)',
+    presetLbl: 'معايير القبول', presetC88: 'فحص مبدئي (مرجع جزئي: ECP 8-8)', c88Partial: 'شروط البند الكاملة (مقارنة على أكتر من مجموعة، نسبة ٥٪، استبعاد مكعب بانحراف ٢٠٪) مش متنفذة.', presetDef: 'القيم الافتراضية (غير معتمدة)', presetCustom: 'مخصص (القيم تحت)',
     cementType: 'نوع الأسمنت',
     waterExt: 'ماء خارجي (لتر/م³)',
     bkSettingsApplied: 'تمت استعادة الإعدادات والشعار من النسخة',
@@ -393,7 +393,7 @@ const STR = {
     c88BelowFcu: 'Results below fcu', c88Floor: 'Results below 90% of fcu', c88Share: 'Failing share', c88Run: 'Running average',
     c88ShareOk: 'Failing share within 5% (per entered values)', c88ShareBad: 'Failing share above 5%', c88FloorOk: 'No result below 90% of fcu', c88FloorBad: 'A result is below 90% of fcu',
     c88RunOk: 'Running average not below fcu', c88RunBad: 'Running average below fcu',
-    c88Apply: 'Fill clause 8-8 values', c88Applied: 'Filled: single 90%, running average 100%, minimum 3 cubes (ref: clause 8-8). The evaluation stays unverified until you verify it.',
+    c88Apply: 'Fill preliminary check values (partial reference: ECP 8-8)', c88Applied: 'Filled: single 90%, running average 100%, minimum 3 cubes (preliminary check, partial reference: ECP 8-8). The evaluation stays unverified until you verify it.',
     c88Ref: 'Limits reference', c88Samp: 'Sampling plan (table 8-2-c)', c88SampOut: 'Cubes', c88D7: 'At 7 days', c88D28: 'At 28 days',
     c88SampNote: '6 cubes for the first 50 m3, then 6 per additional 100 m3 or part, half at 7 days and half at 28 days.',
     technician: 'Technician',
@@ -487,7 +487,7 @@ const STR = {
     rpCast: 'Cast date', rpAgeDay: 'Age (days)', rpKn: 'Load kN', rpLimSingle: 'Minimum single specimen', rpLimAvg: 'Minimum average', rpLimOut: 'Outlier limit', rpSamples: 'specimens',
     rpBelow: 'Below limits', rpPct: '% of target', rpDiagDefault: 'Conforms to specifications', sfDiagHint: 'Write the diagnosis yourself (optional). If left empty the report says: Conforms to specifications', rpDiagEdit: 'Diagnosis text in the report (edit before printing or PDF)', rpDiagReset: 'Reset to automatic text', rpSigQC: 'QC Engineer', rpSigLab: 'Lab', rpSigPM: 'Project Manager', rpUnit: 'unit', rpNoLogo: '',
     draftMsg: 'Typed values not saved yet', draftSave: 'Save values', draftDrop: 'Discard',
-    presetLbl: 'Acceptance criteria', presetC88: 'ECP 203-2025 clause 8-8', presetDef: 'Default values (unverified)', presetCustom: 'Custom (values below)',
+    presetLbl: 'Acceptance criteria', presetC88: 'Preliminary check (partial reference: ECP 8-8)', c88Partial: 'The full clause conditions (comparison across more than one set, the 5% ratio, excluding a cube that deviates by 20%) are not implemented.', presetDef: 'Default values (unverified)', presetCustom: 'Custom (values below)',
     cementType: 'Cement type',
     waterExt: 'External water (L/m3)',
     bkSettingsApplied: 'Settings and logo restored from the backup',
@@ -682,7 +682,7 @@ function ecpPreset() {
 function limitsLine(ev) {
   if (!ev.limits) return '';
   const L = ev.limits;
-  return '<div class="note">' + t('limitsApplied') + ': ' + t('limitSingle') + ' ' + bdiLtr('≥ ' + fmtStrength(L.singleMin)) + ' · ' + t('limitAvg') + '(' + L.avgCount + ') ' + bdiLtr('≥ ' + fmtStrength(L.avgMin)) + ' · ' + t('limitOutlier') + ' ' + bdiLtr('≥ ' + fmtStrength(L.outlierMin)) + ' ' + strengthUnitLabel() + '<br>' + (L.userSet ? t('limitsSrcUser') : t('limitsSrcDefault')) + (S.clauseRef ? ' · ' + bdiLtr(S.clauseRef) : '') + '</div>';
+  return '<div class="note">' + t('limitsApplied') + ': ' + t('limitSingle') + ' ' + bdiLtr('≥ ' + fmtStrength(L.singleMin)) + ' · ' + t('limitAvg') + '(' + L.avgCount + ') ' + bdiLtr('≥ ' + fmtStrength(L.avgMin)) + ' · ' + t('limitOutlier') + ' ' + bdiLtr('≥ ' + fmtStrength(L.outlierMin)) + ' ' + strengthUnitLabel() + '<br>' + (L.userSet ? t('limitsSrcUser') : t('limitsSrcDefault')) + (S.clauseRef ? ' · ' + bdiLtr(clauseLabel(S.clauseRef)) + (clauseIsC88(S.clauseRef) ? '<br>' + esc(t('c88Partial')) : '') : '') + '</div>';
 }
 function calcBatch(mix, vol, m3, cubes, mixerM3) {
   const rows = [['cement', mix.cement_kg, 'kg'], ['water', mix.water_l, 'L'], ['sand', mix.sand_kg, 'kg']];
@@ -801,6 +801,9 @@ function convertUnit(kind, from, to, value) {
 }
 // ECP 203-2025 clause 8-8 helpers (user-entered rules, applied only after the user taps the clause button)
 const CLAUSE_REF = 'ECP 203-2025, clause 8-8, PDF p.341';
+// v2.13.9: the stored value stays exactly as before (no migration); only the name shown to the user changes.
+function clauseIsC88(ref) { return ref === CLAUSE_REF; }
+function clauseLabel(ref) { return clauseIsC88(ref) ? t('presetC88') : ref; }
 function parseList(str) {
   const parts = String(str || '').split(/[\s,;\u061b\u060c]+/).map(normDigits).filter(Boolean);
   const vals = parts.map(Number);
@@ -1394,7 +1397,7 @@ async function reportView(set, mix, specs, ev, diags) {
     + (ev.findings.length ? summarizeFindings(ev.findings).join(' · ') : (ev.tested ? (ev.limits && !ev.limits.userSet ? t('passDefault') : t('passP')) + ' (' + verifLabel() + ')' : t('pending')));
   const lim = ev.limits;
   const limCells = lim ? [[t('rpLimSingle'), '>= ' + fmtStrength(lim.singleMin)], [t('rpLimAvg') + ' (' + lim.avgCount + ' ' + t('rpSamples') + ')', '>= ' + fmtStrength(lim.avgMin)], [t('rpLimOut'), '>= ' + fmtStrength(lim.outlierMin)]] : null;
-  const limNote = lim ? t('limitsApplied') + ' - ' + strengthUnitLabel() + '. ' + (lim.userSet ? t('limitsSrcUser') : t('limitsSrcDefault')) + (S.clauseRef ? ' - ' + S.clauseRef : '') : '';
+  const limNote = lim ? t('limitsApplied') + ' - ' + strengthUnitLabel() + '. ' + (lim.userSet ? t('limitsSrcUser') : t('limitsSrcDefault')) + (S.clauseRef ? ' - ' + clauseLabel(S.clauseRef) + (clauseIsC88(S.clauseRef) ? '. ' + t('c88Partial') : '') : '') : '';
   const limTbl = lim ? '<div class="tbl"><table class="rep-lim"><thead><tr>' + limCells.map(c => '<th class="n">' + esc(c[0]) + '</th>').join('') + '</tr></thead><tbody><tr>' + limCells.map(c => '<td class="n">' + bdiLtr(c[1]) + '</td>').join('') + '</tr></tbody></table></div><div class="rep-note">' + esc(limNote) + '</div>' : '';
   const belowLine = ev.status === 'fail' ? t('rpBelow') : '';
   const autoDiag = diags.length ? diags.map(d => t(d)).join(' · ') : t('diagNone');
@@ -1998,7 +2001,7 @@ async function renderMore(main) {
     + '<label>' + t('sigSlotT') + '</label><select id="sigSlot">' + [t('rpSigQC'), t('rpSigLab'), t('rpSigPM')].map((lb, i) => '<option value="' + i + '"' + (i === sigSlotIdx() ? ' selected' : '') + '>' + esc(lb) + '</option>').join('') + '</select>'
     + '<h3>' + t('ecpTitle') + ' <span class="badge warn">' + t('unverified') + '</span></h3><div class="msg warn">' + t('ecpNote') + '</div>'
     + '<label>' + t('presetLbl') + '</label><select id="ecPreset"><option value="c88"' + (ecpPreset() === 'c88' ? ' selected' : '') + '>' + t('presetC88') + '</option><option value="default"' + (ecpPreset() === 'default' ? ' selected' : '') + '>' + t('presetDef') + '</option><option value="custom"' + (ecpPreset() === 'custom' ? ' selected' : '') + '>' + t('presetCustom') + '</option></select>'
-    + (S.clauseRef ? '<div class="note">' + t('c88Ref') + ': ' + bdiLtr(S.clauseRef) + '</div>' : '')
+    + (S.clauseRef ? '<div class="note">' + t('c88Ref') + ': ' + bdiLtr(clauseLabel(S.clauseRef)) + (clauseIsC88(S.clauseRef) ? '<br>' + esc(t('c88Partial')) : '') + '</div>' : '')
     + '<div class="grid2"><div><label>' + t('ecSingle') + '</label><input id="ecS" type="text" inputmode="decimal" value="' + S.ecp.singleTestMinRatio + '"></div>'
     + '<div><label>' + t('ecCount') + '</label><input id="ecC" type="text" inputmode="numeric" value="' + S.ecp.movingAvgCount + '"></div>'
     + '<div><label>' + t('ecAvg') + '</label><input id="ecM" type="text" inputmode="decimal" value="' + S.ecp.movingAvgMinRatio + '"></div>'
@@ -2545,7 +2548,7 @@ function showConflicts(conflicts, stats) {
 }
 
 // ---------- app version + update flow ----------
-const APP_VERSION = 'v2.13.8';
+const APP_VERSION = 'v2.13.9';
 function showUpdateBanner() {
   if (document.getElementById('updBar')) return;
   const ar = S.lang !== 'en', d = document.createElement('div');
