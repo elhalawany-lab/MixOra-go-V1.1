@@ -574,6 +574,7 @@ function groupStrengths(list) { return list.map(sp => sp.strength_mpa).filter(v 
 function avg(arr) { return arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : null; }
 
 function evalSet(specs, mix) {
+  specs = specs.filter(sp => !sp.excluded); // v2.12.3: cubes excluded with a note stay stored but are not judged
   const g = gradeMpa(mix), e = S.ecp, findings = [];
   const groups = groupByAge(specs);
   let tested = 0; const total = specs.length;
@@ -606,7 +607,7 @@ function evalSet(specs, mix) {
 function diagnose(specs, mix) {
   const out = [], groups = groupByAge(specs);
   Object.keys(groups).forEach(age => {
-    const vals = groupStrengths(groups[age]);
+    const vals = groupStrengths(groups[age].filter(sp => !sp.excluded));
     if (vals.length >= 2) {
       const a = avg(vals), mx = Math.max.apply(null, vals), mn = Math.min.apply(null, vals);
       if (a && (mx - mn) / a > 0.10) out.push('diagSpread');
@@ -1123,7 +1124,7 @@ async function renderSets(main) {
       const sp = bySet.get(set.id) || [];
       const ev = evalSet(sp, mix);
       const badge = statusBadge(ev);
-      h += '<div class="list-item tap" data-set="' + set.id + '"><div class="li-main"><div class="li-title">' + bdiAr(set.label) + ' ' + badge + (set.archived ? ' <span class="badge mut">' + t('archivedBadge') + '</span>' : '') + '</div>'
+      h += '<div class="list-item tap" data-set="' + set.id + '"><div class="li-main"><div class="li-title">' + bdiAr(set.label) + ' ' + badge + (set.archived ? ' <span class="badge mut">' + t('archivedBadge') + '</span>' : '') + (set.excluded ? ' <span class="badge mut">' + (S.lang === 'en' ? 'excluded' : 'مستبعد') + '</span>' : '') + '</div>'
         + '<div class="li-sub">' + bdiLtr(set.date) + ' · ' + bdiAr(mix ? mix.name : '-') + ' · ' + bdiAr(set.project || '') + ' · ' + ev.tested + '/' + ev.total + '</div></div><span>›</span></div>';
     });
     if (list.length > limit) h += '<button class="btn sec block" id="stMore">' + t('showMore') + ' (' + (list.length - limit) + ')</button>';
@@ -1215,6 +1216,7 @@ async function renderSetDetail(main, setId) {
     html += '<tr><td>' + bdiLtr(code) + '</td>'
       + '<td class="n"><input type="text" inputmode="decimal" data-spec="' + sp.id + '" value="' + esc(loadDisp) + '" placeholder="-" style="width:96px;text-align:center"></td>'
       + '<td class="n">' + (isRaw ? '<span class="badge mut" title="' + t('storedRaw') + '">؟</span>' : '<bdi dir="ltr">' + fmtStrength(sp.strength_mpa) + '</bdi>')
+      + (sp.excluded ? ' <span class="badge mut">' + (S.lang === 'en' ? 'excluded' : 'مستبعد') + '</span>' : '')
       + (sp.strength_mpa == null && sp.load_raw == null ? ' <button class="btn danger small noprint" data-delspec="' + sp.id + '" style="padding:2px 8px">×</button>' : '') + '</td></tr>';
   });
   html += '</tbody></table></div>';
@@ -1227,8 +1229,12 @@ async function renderSetDetail(main, setId) {
   html += '</div>';
   const groups = groupByAge(specs);
   html += '<div class="card"><h3>' + t('evalTitle') + ' <span class="badge ' + (S.verification === 'verified' ? 'ok' : 'warn') + '">' + verifLabel() + '</span></h3>';
+  // v2.12.3: say plainly what produces the assessment, so a model figure is never read as the verdict
+  html += '<div class="note">' + (S.lang === 'en'
+    ? 'This assessment comes from the actual cubes and the calculator limits, not from any model. Any strength estimate in the app comes from the approved older model (BOxCrete); the cube model is reference only and feeds no assessment.'
+    : 'التقييم ده محسوب من المكعبات الفعلية وحدود الحاسبة — مش من أي موديل. أي تقدير مقاومة في التطبيق بيجي من الموديل القديم المعتمد (BOxCrete)، وموديل المكعب مرجعي بس ومش داخل في التقييم.') + '</div>';
   Object.keys(groups).forEach(age => {
-    const vals = groupStrengths(groups[age]);
+    const vals = groupStrengths(groups[age].filter(sp => !sp.excluded));
     if (!vals.length) return;
     html += '<div class="note">' + bdiLtr(age + 'd') + ': ' + t('avg28').split(' ')[0] + ' <bdi dir="ltr">' + fmtStrength(avg(vals)) + ' ' + strengthUnitLabel() + '</bdi> (' + vals.length + ')</div>';
   });
@@ -1309,7 +1315,7 @@ async function reportView(set, mix, specs, ev, diags) {
   const groups = groupByAge(specs);
   let rows = '';
   specs.forEach(sp => {
-    rows += '<tr><td>' + bdiAr(specCode(set, sp)) + '</td><td class="n">' + bdiLtr(sp.age_days + '') + '</td>'
+    rows += '<tr><td>' + bdiAr(specCode(set, sp)) + (sp.excluded ? ' <span class="badge mut">' + (S.lang === 'en' ? 'excluded' : 'مستبعد') + '</span>' : '') + '</td><td class="n">' + bdiLtr(sp.age_days + '') + '</td>'
       + '<td class="n" data-rl="kn">' + (sp.load_kn != null ? bdiLtr(fmtNum(sp.load_kn, 1)) : (sp.load_raw != null ? esc(sp.load_raw) + ' ؟' : '-')) + '</td>'
       + '<td class="n">' + (sp.strength_mpa != null ? bdiLtr(fmtNum(sp.strength_mpa, 2)) : '-') + '</td>'
       + '<td class="n" data-rl="kgcm2">' + (sp.strength_mpa != null ? bdiLtr(fmtNum(sp.strength_mpa * KGCM2_PER_MPA, 0)) : '-') + '</td>'
@@ -1317,7 +1323,7 @@ async function reportView(set, mix, specs, ev, diags) {
   });
   let avgs = '';
   Object.keys(groups).forEach(age => {
-    const vals = groupStrengths(groups[age]);
+    const vals = groupStrengths(groups[age].filter(sp => !sp.excluded));
     if (vals.length) avgs += '<tr><td class="n">' + bdiLtr(age + '') + '</td><td class="n">' + bdiLtr(fmtNum(avg(vals), 2)) + '</td><td class="n">' + bdiLtr(fmtNum(avg(vals) * KGCM2_PER_MPA, 0)) + '</td><td class="n">' + (g ? bdiLtr(fmtNum(avg(vals) / g * 100, 1)) : '-') + '</td></tr>';
   });
   const evalTxt = (ev.status === 'fail' ? t('failP') + (ev.findings.length ? ': ' : '') : ev.status === 'insufficient' ? t('insufficient') + (ev.findings.length ? ': ' : '') : '')
@@ -1370,7 +1376,7 @@ async function reportView(set, mix, specs, ev, diags) {
         sp.strength_mpa != null ? fmtNum(sp.strength_mpa * KGCM2_PER_MPA, 0) : '-',
         sp.strength_mpa != null && g ? fmtNum(sp.strength_mpa / g * 100, 1) : '-']);
       const avgsD = [];
-      Object.keys(groups).forEach(age => { const vals = groupStrengths(groups[age]); if (vals.length) avgsD.push([String(age), fmtNum(avg(vals), 2), fmtNum(avg(vals) * KGCM2_PER_MPA, 0), g ? fmtNum(avg(vals) / g * 100, 1) : '-']); });
+      Object.keys(groups).forEach(age => { const vals = groupStrengths(groups[age].filter(sp => !sp.excluded)); if (vals.length) avgsD.push([String(age), fmtNum(avg(vals), 2), fmtNum(avg(vals) * KGCM2_PER_MPA, 0), g ? fmtNum(avg(vals) / g * 100, 1) : '-']); });
       const info = [];
       const first = [];
       if (!h.project) first.push(t('project'), set.project || '-');
@@ -2359,7 +2365,7 @@ function showConflicts(conflicts, stats) {
 }
 
 // ---------- app version + update flow ----------
-const APP_VERSION = 'v2.12.2';
+const APP_VERSION = 'v2.12.3';
 function showUpdateBanner() {
   if (document.getElementById('updBar')) return;
   const ar = S.lang !== 'en', d = document.createElement('div');
