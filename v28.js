@@ -24,16 +24,25 @@
   async function calRows() {
     const [mixes, sets, specs] = await Promise.all([dbAll('mixes'), dbAll('sets'), dbAll('specimens')]);
     const mm = new Map(mixes.map(m => [m.id, m])), sm = new Map(sets.map(s => [s.id, s]));
-    const rows = [], skip = { nomix: 0, shape: 0, extwater: 0, adm2: 0, missing: 0 };
+    const rows = [], rowsU = [], skip = { nomix: 0, shape: 0, extwater: 0, adm2: 0, missing: 0, excl: 0 };
+    // v2.12.3: a set that stores one averaged reading standing for several cubes carries the weight of those cubes
+    const perSet = {};
+    specs.forEach(sp => { if (sp.strength_mpa != null) perSet[sp.set_id] = (perSet[sp.set_id] || 0) + 1; });
+    let nRes = 0;
     specs.forEach(sp => {
       if (sp.strength_mpa == null || !(sp.age_days > 0)) return;
       const st = sm.get(sp.set_id); if (!st) return;
+      if (st.excluded || sp.excluded) { skip.excl++; return; } // v2.12.3: marked excluded with a note
       if ((sp.shape || 'cube150') !== 'cube150' || (sp.factor != null && Number(sp.factor) !== 1)) { skip.shape++; return; }
       const mx = mm.get(st.mix_id), pr = mixProblem(mx);
       if (pr) { skip[pr]++; return; }
-      rows.push({ mix: mx, age: sp.age_days, y: sp.strength_mpa });
+      nRes++;
+      const cc = Number(st.cast_count) || 1;
+      const w = (perSet[sp.set_id] === 1 && cc > 1) ? Math.min(6, cc) : 1;
+      rowsU.push({ mix: mx, age: sp.age_days, y: sp.strength_mpa });
+      for (let k = 0; k < w; k++) rows.push({ mix: mx, age: sp.age_days, y: sp.strength_mpa });
     });
-    return { rows, skip, mixes };
+    return { rows, rowsU, skip, mixes, nRes };
   }
 
   function fit(rows, temp, dens) {
@@ -45,22 +54,24 @@
 
   async function buildModel(temp, dens) {
     const key = temp + '|' + dens; if (CAL && CALKEY === key) return CAL;
-    const { rows, skip, mixes } = await calRows();
+    const { rows, rowsU, skip, mixes, nRes } = await calRows();
     // observed error when a whole mix is held out (the only test that treats a mix as new)
     const ids = [...new Set(rows.map(r => r.mix.id))]; let hold = null;
     if (ids.length >= 3) {
       const errs = [];
-      ids.forEach(id => { const P = fit(rows.filter(r => r.mix.id !== id), temp, dens); rows.filter(r => r.mix.id === id).forEach(r => errs.push(one(P, raw9(r.mix, temp, dens), r.age) - r.y)); });
+      // error is measured on each real result once (the averaged readings are weighted for the fit, not for the error)
+      ids.forEach(id => { const P = fit(rows.filter(r => r.mix.id !== id), temp, dens); rowsU.filter(r => r.mix.id === id).forEach(r => errs.push(one(P, raw9(r.mix, temp, dens), r.age) - r.y)); });
       hold = { rmse: Math.sqrt(errs.reduce((s, v) => s + v * v, 0) / errs.length), n: errs.length, mixes: ids.length };
     }
     const P = fit(rows, temp, dens);
-    CAL = { P, n: rows.length, mixesUsed: ids.length, skip, mixes, hold }; CALKEY = key;
+    CAL = { P, n: (nRes || rows.length), nRows: rows.length, mixesUsed: ids.length, skip, mixes, hold }; CALKEY = key;
     return CAL;
   }
   const f0 = v => Number(v).toFixed(0), f1 = v => Number(v).toFixed(1);
   const why = {
     nomix: L('مش مربوطة بخلطة', 'no mix linked'), shape: L('شكل غير مكعب 150 أو معامل تصحيح', 'not a 150 mm cube or has a correction factor'),
-    extwater: L('الخلطة فيها ماء خارجي', 'mix has external water'), adm2: L('الخلطة فيها مضاف تاني', 'mix has a second admixture'), missing: L('بيانات خلطة ناقصة', 'incomplete mix data')
+    extwater: L('الخلطة فيها ماء خارجي', 'mix has external water'), adm2: L('الخلطة فيها مضاف تاني', 'mix has a second admixture'), missing: L('بيانات خلطة ناقصة', 'incomplete mix data'),
+    excl: L('مستبعد بمذكرة', 'excluded with a note')
   };
 
   async function renderPredict(main) {
@@ -72,6 +83,7 @@
     const opts = () => '<option value="">' + L('(إدخال يدوي)', '(manual)') + '</option>' + cal.mixes.map(m => '<option value="' + m.id + '">' + esc(m.name) + '</option>').join('');
     main.innerHTML = '<div class="card"><h2>' + L('توقع المقاومة', 'Strength prediction') + '</h2>'
       + '<div class="msg warn"><b>' + L('استرشادي فقط: مش قبول ولا رفض، ومش مضمون.', 'Advisory only: not acceptance or rejection, no guarantee.') + '</b> ' + L('الموديل متدرب على خلطات أمريكية، والقرار للمكعبات الفعلية.', 'The model was trained on US mixes. Real cubes decide.') + '</div>'
+      + '<div class="msg info"><b>' + L('الموديل المعتمد في التقييم: الموديل القديم (BOxCrete).', 'The model the app relies on: the older BOxCrete model.') + '</b> ' + L('أي تقدير مقاومة في التطبيق بيطلع منه هو. بطاقة موديل المكعب تحت مرجعية بس ومش داخلة في أي تقييم.', 'Every strength estimate in the app comes from it. The cube card below is reference only and feeds no assessment.') + '</div>'
       + '<label>' + L('خلطة محفوظة', 'Saved mix') + '</label><select id="pdMix">' + opts() + '</select>'
       + '<div id="pdFlag"></div>'
       + '<div class="grid2">' + inp('pdCem', L('أسمنت (كجم/م³)', 'Cement (kg/m³)'), '') + inp('pdWat', L('ماء الخلط الحر (لتر/م³)', 'Free mixing water (L/m³)'), '') + '</div>'
@@ -89,8 +101,9 @@
       const k = cal.skip, sk = Object.keys(k).filter(x => k[x] > 0).map(x => k[x] + ' ' + why[x]).join(L('، ', ', '));
       let h = '<h3>' + L('إيه اللي اتعاير عليه', 'What it was calibrated on') + '</h3><div class="note">'
         + L('معايرة على ' + cal.n + ' نتيجة مكعب من ' + cal.mixesUsed + ' خلطة (مكعب 150 فقط، بحرارة معالجة ' + temp + '°م مفترضة لكل النتايج).', 'Calibrated on ' + cal.n + ' cube results from ' + cal.mixesUsed + ' mixes (150 mm cubes only, assumed curing temperature ' + temp + '°C for all results).')
+        + (cal.nRows && cal.nRows !== cal.n ? '<br>' + L('النتايج المتوسطة المحفوظة كقراءة واحدة (متوسط ٣ مكعبات) بتتوزن بعدد مكعباتها في المعايرة.', 'Averaged readings stored as one value (the mean of 3 cubes) are weighted by their cube count in the calibration.') : '')
         + (sk ? '<br>' + L('مستبعد: ', 'Left out: ') + sk + '.' : '') + '<br>';
-      if (cal.hold) h += L('الخطأ الملاحظ لما خلطة كاملة بتتشال من المعايرة وتتوقع: RMSE ' + f1(cal.hold.rmse) + ' MPa (' + f0(cal.hold.rmse * KG) + ' كجم/سم²) على ' + cal.hold.n + ' نتيجة من ' + cal.hold.mixes + ' خلطات. ده خطأ شوهد على بياناتك بس، مش مدى مضمون.', 'Observed error when a whole mix is removed from calibration and predicted: RMSE ' + f1(cal.hold.rmse) + ' MPa (' + f0(cal.hold.rmse * KG) + ' kg/cm²) on ' + cal.hold.n + ' results from ' + cal.hold.mixes + ' mixes. This is an error seen on your data only, not a guaranteed range.');
+      if (cal.hold) h += L('الخطأ الملاحظ لما خلطة كاملة بتتشال من المعايرة وتتوقع: RMSE ' + f0(cal.hold.rmse * KG) + ' كجم/سم² (' + f1(cal.hold.rmse) + ' MPa) على ' + cal.hold.n + ' نتيجة من ' + cal.hold.mixes + ' خلطات. ده خطأ شوهد على بياناتك بس، مش مدى مضمون.', 'Observed error when a whole mix is removed from calibration and predicted: RMSE ' + f0(cal.hold.rmse * KG) + ' kg/cm² (' + f1(cal.hold.rmse) + ' MPa) on ' + cal.hold.n + ' results from ' + cal.hold.mixes + ' mixes. This is an error seen on your data only, not a guaranteed range.');
       else h += L('عدد الخلطات المعايَر عليها أقل من 3، فمفيش اختبار خطأ بيتعرض.', 'Fewer than 3 calibration mixes, so no error test is shown.');
       return h + '</div>';
     };
@@ -128,10 +141,11 @@
   async function abRows() {
     const [mixes, sets, specs] = await Promise.all([dbAll('mixes'), dbAll('sets'), dbAll('specimens')]);
     const mm = new Map(mixes.map(m => [m.id, m])), sm = new Map(sets.map(s => [s.id, s]));
-    const rows = [], skip = { nomix: 0, shape: 0, missing: 0 };
+    const rows = [], skip = { nomix: 0, shape: 0, missing: 0, excl: 0 };
     specs.forEach(sp => {
       if (sp.strength_mpa == null || !(sp.age_days > 0)) return;
       const st = sm.get(sp.set_id); if (!st) return;
+      if (st.excluded || sp.excluded) { skip.excl++; return; } // v2.12.3: marked excluded with a note
       if ((sp.shape || 'cube150') !== 'cube150' || (sp.factor != null && Number(sp.factor) !== 1)) { skip.shape++; return; }
       const mx = mm.get(st.mix_id); if (!mx) { skip.nomix++; return; }
       const c = num(mx.cement_kg), w = num(mx.water_l);
@@ -182,12 +196,23 @@
       const vs = ids.map(id => { const ys = r28.filter(r => r.mix === id).map(r => r.y); const m = ys.reduce((a, b) => a + b, 0) / ys.length; return ys.reduce((a, b) => a + (b - m) * (b - m), 0) / Math.max(1, ys.length - 1); });
       sd = Math.sqrt(vs.reduce((a, b) => a + b, 0) / vs.length);
     }
-    const ident = ids.length >= 3 && wcs.length >= 2 && spread >= 0.03 && eff >= 5;
+    const hold = abHold(r28);
+    // v2.12.3: an identified curve is not enough - the button only opens when the observed error on his own
+    // mixes is 8 MPa or better. A curve that is 13 MPa off is worse than no prediction.
+    const ident0 = ids.length >= 3 && wcs.length >= 2 && spread >= 0.03 && eff >= 5;
+    const ident = ident0 && !!hold && hold.rmse <= 8;
     const span = wcs.length > 1 ? (wcs[0].toFixed(3) + L(' لـ', ' to ') + wcs[wcs.length - 1].toFixed(3)) : '';
-    let h = '<h3>' + L('موديل المكعب (أبرامز) — تجريبي', 'Cube model (Abrams) — experimental') + '</h3>'
+    let h = '<h3>' + L('موديل المكعب (أبرامز) — مرجعي', 'Cube model (Abrams) — reference only') + ' <span class="badge mut">' + L('مش داخل في التقييم', 'not used in the assessment') + '</span></h3>'
+      + '<div class="note">' + L('الأرقام هنا للمقارنة والمراجعة بس. التقييم وتقدير المقاومة المعتمد في التطبيق بيطلعوا من الموديل القديم، مش من هنا.', 'The numbers here are for comparison and review only. The assessment and the approved strength estimate come from the older model, not from here.') + '</div>'
       + '<div class="note">' + L('المعادلة: المقاومة = A × B^(−ماء/أسمنت). الماء هنا = ماء الخلط + الماء الخارجي. نوع الأسمنت بيتاخد من الخلطة. المضاف وحرارة المعالجة بيتسجلوا بس مش داخلين في المعادلة لحد ما يبقى عندنا بيانات كفاية لهم.', 'Equation: strength = A × B^(−w/c). Water here = mixing water + external water. Cement type comes from the mix. Admixture and curing temperature are recorded but not in the equation until there is enough data for them.') + '</div>';
     if (!r28.length) {
       h += '<div class="msg warn">' + L('مفيش نتايج ٢٨ يوم مربوطة بخلطة، فمفيش معايرة.', 'No 28-day results linked to a mix, so nothing to calibrate.') + '</div>';
+    } else if (!ident && ident0 && hold) {
+      h += '<div class="msg warn"><b>' + L('المنحنى بقى متحدد من بياناتك، بس الخطأ على خلطاتك ' + f0(hold.rmse * KG) + ' كجم/سم² (' + f1(hold.rmse) + ' MPa)، فمفيش توقع لحد ما ينزل تحت 82 كجم/سم² (8 MPa).', 'The curve is now identified by your data, but the error on your mixes is ' + f0(hold.rmse * KG) + ' kg/cm² (' + f1(hold.rmse) + ' MPa), so there is no prediction until it is under 82 kg/cm² (8 MPa).') + '</b><br>'
+        + L('المعايرة على ' + r28.length + ' نتيجة ٢٨ يوم من ' + ids.length + ' خلطة، ونسبة الماء/الأسمنت بين ' + span + '، والتأثير عبر المدى ' + f1(eff) + ' MPa.', 'Calibrated on ' + r28.length + ' 28-day results from ' + ids.length + ' mixes (w/c ' + span + '), effect across the range ' + f1(eff) + ' MPa.')
+        + '<br>' + L('الخطأ جاي من إن العلاقة مش منحنى واحد على خلطاتك: الخلطات الضعيفة (٢٠٠ و٢٥٠) بتتوقع أعلى من الحقيقي بكتير، و٣٠٠/٣٥٠ بتتوقع أقل. المنحنى بيقعد في النص، فبيغلط في الطرفين.',
+          'The error comes from the relation not being one curve across your mixes: the weak mixes (200 and 250) come out far higher than measured, and 300/350 lower. The curve sits in the middle and misses both ends.')
+        + '</div>';
     } else if (!ident) {
       h += '<div class="msg warn"><b>' + L('العلاقة مش متحددة من البيانات المربوطة، فمفيش توقع.', 'The relation is not identified by the linked data, so there is no prediction.') + '</b><br>'
         + L('المعايرة على ' + r28.length + ' نتيجة ٢٨ يوم من ' + ids.length + ' خلطة، ونسبة الماء/الأسمنت بين ' + span + '.',
@@ -198,11 +223,10 @@
           'For a prediction, results must be linked to mixes whose w/c differs (at least 3 mixes, a w/c spread of 0.03 or more, and an expected effect of at least 5 MPa).')
         + '</div>';
     } else {
-      const hold = abHold(r28);
       h += '<div class="note">' + L('معايرة على ' + r28.length + ' نتيجة ٢٨ يوم من ' + ids.length + ' خلطة (نسبة الماء/الأسمنت من ' + span + '). A = ' + f1(f.A) + '، B = ' + f.B.toFixed(3) + '، والتأثير عبر المدى ' + f1(eff) + ' MPa.',
         'Calibrated on ' + r28.length + ' 28-day results from ' + ids.length + ' mixes (w/c ' + span + '). A = ' + f1(f.A) + ', B = ' + f.B.toFixed(3) + ', effect across the range ' + f1(eff) + ' MPa.')
         + '<br>' + L('أنواع الأسمنت في المعايرة: ' + types.join('، ') + '. اختلاف النتايج جوه الخلطة الواحدة حوالي ' + f1(sd) + ' MPa.', 'Cement types in the calibration: ' + types.join(', ') + '. Results inside one mix differ by about ' + f1(sd) + ' MPa.')
-        + (hold ? '<br>' + L('الخطأ الملاحظ (شيل خلطة كاملة): RMSE ' + f1(hold.rmse) + ' MPa (' + f0(hold.rmse * KG) + ' كجم/سم²) على ' + hold.n + ' نتيجة من ' + hold.mixes + ' خلطة.', 'Observed error (whole mix held out): RMSE ' + f1(hold.rmse) + ' MPa (' + f0(hold.rmse * KG) + ' kg/cm²) on ' + hold.n + ' results from ' + hold.mixes + ' mixes.') : '')
+        + (hold ? '<br>' + L('الخطأ الملاحظ (شيل خلطة كاملة): RMSE ' + f0(hold.rmse * KG) + ' كجم/سم² (' + f1(hold.rmse) + ' MPa) على ' + hold.n + ' نتيجة من ' + hold.mixes + ' خلطة.', 'Observed error (whole mix held out): RMSE ' + f0(hold.rmse * KG) + ' kg/cm² (' + f1(hold.rmse) + ' MPa) on ' + hold.n + ' results from ' + hold.mixes + ' mixes.') : '')
         + '</div>';
     }
     if (r28.length) {
