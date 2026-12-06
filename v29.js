@@ -305,6 +305,14 @@
   function appliedMap() { try { return JSON.parse(localStorage.getItem(APPLIED) || '{}') || {}; } catch (e) { return {}; } }
   function markApplied(id) { const a = appliedMap(); a[id] = nowIso(); localStorage.setItem(APPLIED, JSON.stringify(a)); }
   function pushLog(entry) { let arr = []; try { arr = JSON.parse(localStorage.getItem(LOG) || '[]') || []; } catch (e) { arr = []; } arr.push(entry); localStorage.setItem(LOG, JSON.stringify(arr)); }
+  function findMix(all, it) {
+    let m = all.find(x => x.id === it.id);
+    if (m) return m;
+    const want = it.mix;
+    m = all.find(x => String(x.name || '') === want);
+    if (m) return m;
+    return all.find(x => String(x.name || '').indexOf(want) === 0);
+  }
   function noteOf(m) { return String((m && m.notes) || ''); }
   function afterNote(it, m) {
     const cur = noteOf(m);
@@ -317,8 +325,13 @@
     let h = '<div class="card"><h2>مراجعة مية الخلطة (تقدير مؤقت)</h2>'
       + '<div class="note">الرقم 195 لتر/م³ على 250/325 و200/300 تقدير مؤقت من دفعاتك التانية، مش رقم تذكرة ومش تصميم الإكسل. المية نفسها مش هتتغير لوحدها: اللي هيحصل بس إننا نضيف سطر تصحيح على ملاحظة الخلطة يوضّح الفرق بين التلات أرقام. راجع قبل/بعد وبعدها قرر.</div>';
     for (const it of ITEMS) {
-      const m = all.find(x => x.id === it.id);
-      if (!m) continue;
+      const m = findMix(all, it);
+      if (!m) {
+        h += '<div class="list-item" style="display:block"><div class="li-main"><div class="li-title">' + esc(it.mix) + '</div>'
+          + '<div class="li-sub">مش موجودة في بياناتك على الجهاز ده · تصميم الإكسل: <bdi dir="ltr">' + it.design + '</bdi> · التقدير المؤقت: <bdi dir="ltr">' + EST + '</bdi> · تذكرة الخلط: مفيش</div></div>'
+          + '<div class="note">مفيش أي حاجة هتتغير للخلطة دي لأنها مش موجودة. لو رجعت لبياناتك، الكارت هيظهرها هنا بنفس قبل/بعد.</div></div>';
+        continue;
+      }
       const cur = noteOf(m);
       const after = afterNote(it, m);
       const isDone = !!done[it.id] || cur.indexOf('تصحيح ٧/١٢/٢٠٢٦') >= 0;
@@ -339,7 +352,7 @@
   async function applyOne(id) {
     const it = ITEMS.find(x => x.id === id); if (!it) return;
     const all = await dbAllRaw('mixes');
-    const m = all.find(x => x.id === id); if (!m) return;
+    const m = findMix(all, it); if (!m) return;
     const before = noteOf(m);
     const after = afterNote(it, m);
     if (after === before) { markApplied(id); return; }
@@ -350,7 +363,7 @@
       water_design_l: it.design,
       updated_at: nowIso()
     }));
-    pushLog({ at: nowIso(), mix: id, name: it.mix, field: 'notes', from: before, to: after, water_l_before: m.water_l, water_l_after: m.water_l, water_unchanged: true });
+    pushLog({ at: nowIso(), mix: m.id, name: it.mix, field: 'notes', from: before, to: after, water_l_before: m.water_l, water_l_after: m.water_l, water_unchanged: true });
     markApplied(id);
   }
   function bind(main) {
