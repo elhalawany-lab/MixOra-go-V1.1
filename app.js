@@ -1271,8 +1271,8 @@ async function renderSetDetail(main, setId) {
   html += '<div class="card"><h3>' + t('evalTitle') + ' <span class="badge ' + (S.verification === 'verified' ? 'ok' : 'warn') + '">' + verifLabel() + '</span></h3>';
   // v2.12.3: say plainly what produces the assessment, so a model figure is never read as the verdict
   html += '<div class="note">' + (S.lang === 'en'
-    ? 'This assessment comes from the actual cubes and the calculator limits, not from any model. Any strength estimate in the app comes from the approved older model (BOxCrete); the cube model is reference only and feeds no assessment.'
-    : 'التقييم ده محسوب من المكعبات الفعلية وحدود الحاسبة — مش من أي موديل. أي تقدير مقاومة في التطبيق بيجي من الموديل القديم المعتمد (BOxCrete)، وموديل المكعب مرجعي بس ومش داخل في التقييم.') + '</div>';
+    ? 'This assessment comes from the actual cubes and the acceptance limits only, not from any estimate. Any strength prediction in the app is advisory and is not part of the assessment.'
+    : 'التقييم ده محسوب من المكعبات الفعلية وحدود القبول بس، مش من أي تقدير. أي توقع للمقاومة في التطبيق استرشادي ومش داخل في التقييم.') + '</div>';
   Object.keys(groups).forEach(age => {
     const vals = groupStrengths(groups[age].filter(sp => !sp.excluded));
     if (!vals.length) return;
@@ -2545,7 +2545,7 @@ function showConflicts(conflicts, stats) {
 }
 
 // ---------- app version + update flow ----------
-const APP_VERSION = 'v2.13.6';
+const APP_VERSION = 'v2.13.8';
 function showUpdateBanner() {
   if (document.getElementById('updBar')) return;
   const ar = S.lang !== 'en', d = document.createElement('div');
