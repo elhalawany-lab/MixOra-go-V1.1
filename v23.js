@@ -51,19 +51,20 @@
       const { set, mix, specs } = await setWithDetails(setId);
       if (!set || $('#v23Sum', main) || !$('#sdBack', main)) return;
       const g = (typeof gradeMpa === 'function') ? gradeMpa(mix) : null;
-      const tested = specs.filter(s => s.strength_mpa != null);
+      const inc = specs.filter(sp => !sp.excluded); // v2.12.3: excluded cubes stay visible but are not counted
+      const tested = inc.filter(s => s.strength_mpa != null);
       const groups = groupByAge(specs);
       const el = document.createElement('div'); el.className = 'cl'; el.id = 'v23Sum';
       let h = '<div class="cl-strip"></div><div class="cl-h"><h2>' + L('title') + '</h2><span class="cl-sub">' + bdiAr(set.label) + '</span></div>';
       h += '<div class="cl-info">'
         + '<div><span>' + L('date') + '</span><b>' + (set.date ? bdiLtr(set.date) : '-') + '</b></div>'
         + '<div><span>' + L('project') + '</span><b>' + (set.project ? bdiAr(set.project) : '-') + '</b></div>'
-        + '<div><span>' + L('count') + '</span><b>' + specs.length + '</b></div>'
+        + '<div><span>' + L('count') + '</span><b>' + inc.length + '</b></div>'
         + '<div><span>' + L('target') + '</span><b>' + (g ? bdiLtr(fmtStrength(g) + ' ' + strengthUnitLabel()) : '-') + '</b></div></div>';
-      h += '<div class="cl-kpi"><div><span>' + L('total') + '</span><b>' + specs.length + '</b></div><div><span>' + L('crushed') + '</span><b>' + tested.length + '</b></div><div><span>' + L('left') + '</span><b>' + (specs.length - tested.length) + '</b></div></div>';
+      h += '<div class="cl-kpi"><div><span>' + L('total') + '</span><b>' + inc.length + '</b></div><div><span>' + L('crushed') + '</span><b>' + tested.length + '</b></div><div><span>' + L('left') + '</span><b>' + (inc.length - tested.length) + '</b></div></div>';
       if (set.unconfirmed) h += '<div class="cl-note"><span class="cl-pill cl-unc">' + L('unc') + '</span> ' + L('uncNote') + (set.unconfirmed_fields && set.unconfirmed_fields.length ? ' (' + esc(set.unconfirmed_fields.join(', ')) + ')' : '') + '</div>';
       Object.keys(groups).sort((a, b) => a - b).forEach(age => {
-        const vals = groupStrengths(groups[age]); if (!vals.length) return;
+        const vals = groupStrengths(groups[age].filter(sp => !sp.excluded)); if (!vals.length) return;
         const a = avg(vals), pct = g ? Math.round(a / g * 100) : null;
         const ageNum = parseInt(age);
         h += '<div class="cl-age"><h4>' + (ageNum ? L('age') + ' ' + age + ' ' + L('days') : L('ageUnk')) + '</h4><div class="g">'
