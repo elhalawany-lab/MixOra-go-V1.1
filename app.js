@@ -296,6 +296,8 @@ const STR = {
     rpBelow: 'أقل من الحدود', rpPct: '٪ المستهدف', rpDiagDefault: 'مطابق للمواصفات', sfDiagHint: 'اكتب التشخيص بنفسك (اختياري). لو سيبته فاضي هيظهر في التقرير: مطابق للمواصفات', rpDiagEdit: 'نص التشخيص في التقرير (تقدر تعدله قبل الطباعة أو الـ PDF)', rpDiagReset: 'رجوع للنص التلقائي', rpSigQC: 'مهندس الجودة QC', rpSigLab: 'المعمل Lab', rpSigPM: 'مدير المشروع PM', rpUnit: 'بوحدة', rpNoLogo: '',
     draftMsg: 'فيه قيم اتكتبت ومتحفظتش', draftSave: 'حفظ القيم', draftDrop: 'تجاهل',
     presetLbl: 'معايير القبول', presetC88: 'فحص مبدئي (مرجع جزئي: ECP 8-8)', c88Partial: 'شروط البند الكاملة (مقارنة على أكتر من مجموعة، نسبة ٥٪، استبعاد مكعب بانحراف ٢٠٪) مش متنفذة.', presetDef: 'القيم الافتراضية (غير معتمدة)', presetCustom: 'مخصص (القيم تحت)',
+    pbOpen: 'دليل المشاكل الميدانية', pbPick: 'اختار المشكلة', pbCauses: 'أسباب محتملة', pbChecks: 'فحوصات مقترحة', pbQs: 'أسئلة تأكيد',
+    pbNote: 'اقتراحات تشخيصية عامة، مش حكم نهائي على السبب. أكد بالفحوصات وبسجل الموقع. الأداة مش بتدي جرعات ولا تعديلات، وأي تغيير في الخلطة أو الإضافات بيتم بموافقة مسؤول الجودة المعتمد.',
     cementType: 'نوع الأسمنت',
     waterExt: 'ماء خارجي (لتر/م³)',
     bkSettingsApplied: 'تمت استعادة الإعدادات والشعار من النسخة',
@@ -488,6 +490,8 @@ const STR = {
     rpBelow: 'Below limits', rpPct: '% of target', rpDiagDefault: 'Conforms to specifications', sfDiagHint: 'Write the diagnosis yourself (optional). If left empty the report says: Conforms to specifications', rpDiagEdit: 'Diagnosis text in the report (edit before printing or PDF)', rpDiagReset: 'Reset to automatic text', rpSigQC: 'QC Engineer', rpSigLab: 'Lab', rpSigPM: 'Project Manager', rpUnit: 'unit', rpNoLogo: '',
     draftMsg: 'Typed values not saved yet', draftSave: 'Save values', draftDrop: 'Discard',
     presetLbl: 'Acceptance criteria', presetC88: 'Preliminary check (partial reference: ECP 8-8)', c88Partial: 'The full clause conditions (comparison across more than one set, the 5% ratio, excluding a cube that deviates by 20%) are not implemented.', presetDef: 'Default values (unverified)', presetCustom: 'Custom (values below)',
+    pbOpen: 'Field problem guide', pbPick: 'Pick the problem', pbCauses: 'Possible causes', pbChecks: 'Suggested checks', pbQs: 'Confirmation questions',
+    pbNote: 'General diagnostic suggestions, not a final verdict on the cause. Confirm with the checks and the site record. The tool gives no doses and no adjustments, and any mix or admixture change goes through the approved quality controller.',
     cementType: 'Cement type',
     waterExt: 'External water (L/m3)',
     bkSettingsApplied: 'Settings and logo restored from the backup',
@@ -884,6 +888,117 @@ function mixVolumeCheck(mix, sg, airL) {
   const total = parts.reduce((a, p) => a + p.vol, 0);
   const air = (airL != null && isFinite(airL)) ? airL : 0;
   return { parts, total, air, totalWithAir: total + air, diff: 1000 - total - air, ok: Math.abs(1000 - total - air) <= 10 };
+}
+
+// v2.14.0: field problem guide. Advisory content only - no doses, no mix changes, no verdicts.
+const PROBLEMS = ['pbSlump', 'pbBleed', 'pbDelay', 'pbEarly', 'pbStrength', 'pbYield', 'pbSeg', 'pbCrack'];
+const PB_TEXT = {
+  ar: {
+    pbSlump: {
+      t: 'فقد هبوط أسرع من المعتاد',
+      c: ['الركام ناشف أكتر من اللي محسوب، فبيسحب مياه الخلط', 'الخرسانة أو الجو سخن', 'وقت النقل أو الانتظار أطول من المعتاد', 'نسبة طين أو أتربة في الركام أعلى من المعتاد', 'توافق ضعيف بين الأسمنت والملدن، أو مصدر اتغير'],
+      k: ['قارن رطوبة الركام المقاسة فعلاً بالمسجلة في المحطة', 'سجّل حرارة الخرسانة عند المحطة وعند الموقع', 'راجع زمن التحميل والنقل والانتظار', 'احسب فرق الهبوط بين المحطة والموقع لكل عربية في الصبّة'],
+      q: ['الفرق ثابت على كل العربيات ولا في عربية واحدة؟', 'الهبوط عند المحطة كان مطابق للمطلوب؟', 'حصل تغيير في مصدر الركام أو الأسمنت أو الملدن الفترة الأخيرة؟']
+    },
+    pbBleed: {
+      t: 'نزف مياه',
+      c: ['مياه الخلط الفعلية أعلى من التصميم', 'الرمل ناقص الناعم (تدرج خشن زيادة)', 'هبوط أعلى من المطلوب', 'جرعة الملدن مش مناسبة للخلطة'],
+      k: ['راجع تصحيح رطوبة الرمل في الحاسبة', 'اطلب آخر تحليل تدرج للرمل', 'قارن نسبة ماء/أسمنت الفعلية بالتصميم'],
+      q: ['النزف بيظهر في أول دقايق ولا بعد الصب؟', 'النزف في كل الخلطات ولا في خلطة واحدة؟']
+    },
+    pbDelay: {
+      t: 'تأخر الشك',
+      c: ['حرارة الجو أو الخرسانة منخفضة', 'جرعة الملدن المؤخر للشك أعلى من المناسب', 'مياه فعلية أعلى من التصميم', 'إضافة معدنية أو رماد تغير مصدره'],
+      k: ['سجّل حرارة الجو والخرسانة', 'راجع الجرعة الفعلية مقابل المعتاد لنفس الخلطة', 'قارن زمن الشك المعتاد لنفس الخلطة في نفس الظروف'],
+      q: ['الشك متأخر قد إيه عن المعتاد؟', 'نفس الخلطة شكّت عادي في عربية تانية نفس اليوم؟']
+    },
+    pbEarly: {
+      t: 'شك مبكر أو تصلد',
+      c: ['حرارة خرسانة عالية', 'فقد هبوط سريع قبل الصب', 'توافق ضعيف بين الأسمنت والملدن', 'تغير في تركيب الأسمنت (نسبة الجبس أو الألومينات)'],
+      k: ['سجّل حرارة الخرسانة عند الصب', 'راجع شهادة تحليل الأسمنت الأخيرة', 'اعمل اختبار توافق أسمنت/ملدن في المعمل'],
+      q: ['ظهر في عربية واحدة ولا في الصبّة كلها؟', 'كان فيه انتظار طويل قبل الصب؟']
+    },
+    pbStrength: {
+      t: 'مقاومة أقل من المطلوب',
+      c: ['ماء/أسمنت فعلي أعلى من التصميم', 'أسمنت أقل في الوزن أو دفعة أسمنت متغيرة', 'أخذ العينات أو حفظها أو تغطيتها مش سليم', 'معالجة غير كافية في الأيام الأولى', 'ركام مش مطابق للمواصفة'],
+      k: ['راجع سجل إضافات المياه لكل شاحنة', 'راجع العائد بالوزن في الحاسبة', 'راجع ظروف أخذ العينات وحفظها ونقلها وطريقة الكسر', 'راجع شهادة الأسمنت ونتائج تدرج الركام'],
+      q: ['النقص في عينة واحدة ولا في كل مكعبات الصبّة؟', 'مكعبات ٧ يوم بتدي نفس النقص؟', 'العينة اتكسرت في نفس المعمل المعتاد؟']
+    },
+    pbYield: {
+      t: 'عائد أقل من الحجم المطلوب',
+      c: ['أوزان فعلية أعلى من المطلوب، أو موازين محتاجة معايرة', 'كثافة نوعية فعلية للمواد مختلفة عن المفترضة', 'هواء محبوس أقل أو أكتر من المتوقع'],
+      k: ['قس وزن الوحدة وحطه في كارت العائد بالحاسبة', 'عاير الموازين في المحطة', 'راجع شهادات الكثافة النوعية للمواد'],
+      q: ['النقص ثابت في كل عربيات الصبّة ولا متذبذب؟', 'نفس النقص اتكرر في صبّات تانية لنفس الخلطة؟']
+    },
+    pbSeg: {
+      t: 'انفصال حبيبي أو تعشيش',
+      c: ['هبوط عالي زيادة أو مياه زيادة', 'الرمل ناقص الناعم', 'رمي من ارتفاع عالي أو ضخ مش منتظم', 'دمك ناقص أو زيادة'],
+      k: ['راجع الهبوط عند الصب', 'راجع تدرج الرمل ونسبة الناعم', 'راجع طريقة الصب والدمك في الموقع'],
+      q: ['التعشيش في مناطق معينة ولا في العنصر كله؟', 'كان فيه تأخير بين الخلط والصب؟']
+    },
+    pbCrack: {
+      t: 'تشقق سطحي مبكر',
+      c: ['تبخر سريع (شمس أو ريح أو حرارة عالية)', 'معالجة متأخرة أو غير كافية', 'نزف مياه زيادة', 'مياه في الخلطة أعلى من التصميم'],
+      k: ['سجّل حرارة الجو وسرعة الريح وقت الصب', 'راجع وقت بداية المعالجة', 'راجع نسبة ماء/أسمنت الفعلية'],
+      q: ['الشقوق ظهرت في أول ساعات ولا بعد يوم؟', 'الشقوق في الأماكن المكشوفة للشمس والريح بس؟']
+    }
+  },
+  en: {
+    pbSlump: {
+      t: 'Faster slump loss than usual',
+      c: ['Aggregate drier than assumed, so it takes mixing water', 'Hot concrete or hot weather', 'Longer haul or waiting time than usual', 'Higher clay or dust content in the aggregate', 'Weak cement/admixture compatibility, or a changed source'],
+      k: ['Compare the measured aggregate moisture with what the plant recorded', 'Record concrete temperature at the plant and on site', 'Check loading, haul and waiting times', 'Work out the plant-to-site slump drop for every truck in the pour'],
+      q: ['Is the drop the same on every truck, or one truck only?', 'Was the plant slump on target?', 'Did the aggregate, cement or admixture source change recently?']
+    },
+    pbBleed: {
+      t: 'Bleeding',
+      c: ['Actual mixing water above design', 'Sand short of fines (grading too coarse)', 'Slump higher than required', 'Admixture dose not suited to this mix'],
+      k: ['Check the sand moisture correction in the Calculator', 'Ask for the latest sand grading analysis', 'Compare actual water/cement with design'],
+      q: ['Does bleeding show in the first minutes or after placing?', 'Is it in every mix or one mix only?']
+    },
+    pbDelay: {
+      t: 'Delayed setting',
+      c: ['Low ambient or concrete temperature', 'Retarding admixture dose higher than needed', 'Actual water above design', 'Mineral addition or fly ash from a changed source'],
+      k: ['Record ambient and concrete temperature', 'Check the actual dose against the usual one for the same mix', 'Compare with the usual setting time for this mix in the same conditions'],
+      q: ['How late is setting compared with usual?', 'Did the same mix set normally on another truck the same day?']
+    },
+    pbEarly: {
+      t: 'Early stiffening or false set',
+      c: ['High concrete temperature', 'Fast slump loss before placing', 'Weak cement/admixture compatibility', 'Change in cement composition (gypsum or aluminates)'],
+      k: ['Record concrete temperature at placing', 'Check the latest cement mill certificate', 'Run a cement/admixture compatibility test in the lab'],
+      q: ['One truck or the whole pour?', 'Was there a long wait before placing?']
+    },
+    pbStrength: {
+      t: 'Strength below the required value',
+      c: ['Actual water/cement above design', 'Cement under-weighed, or a variable cement batch', 'Sampling, storage or covering not done properly', 'Insufficient curing in the first days', 'Aggregate not compliant'],
+      k: ['Check the water addition record for each truck', 'Check the yield by weight in the Calculator', 'Check sampling, storage, transport and the breaking method', 'Check the cement certificate and the aggregate grading results'],
+      q: ['Is the shortfall in one sample or in every cube of the pour?', 'Do the 7-day cubes show the same shortfall?', 'Was this sample broken in the usual lab?']
+    },
+    pbYield: {
+      t: 'Yield below the ordered volume',
+      c: ['Actual weights above the required ones, or scales needing calibration', 'Actual specific gravity of the materials different from the assumed one', 'Entrapped air lower or higher than expected'],
+      k: ['Measure the unit weight and enter it in the yield card', 'Calibrate the plant scales', 'Check the specific gravity certificates for the materials'],
+      q: ['Is the shortfall steady across the pour or fluctuating?', 'Has the same shortfall repeated on other pours of this mix?']
+    },
+    pbSeg: {
+      t: 'Segregation or honeycombing',
+      c: ['Slump or water too high', 'Sand short of fines', 'Dropped from too high, or uneven pumping', 'Under- or over-vibration'],
+      k: ['Check the slump at placing', 'Check the sand grading and fines content', 'Check the placing and compaction method on site'],
+      q: ['Is the honeycombing in certain zones or across the whole element?', 'Was there a delay between mixing and placing?']
+    },
+    pbCrack: {
+      t: 'Early surface cracking',
+      c: ['Rapid evaporation (sun, wind or high temperature)', 'Late or insufficient curing', 'Excess bleeding', 'Water in the mix above design'],
+      k: ['Record ambient temperature and wind speed at placing', 'Check when curing started', 'Check the actual water/cement ratio'],
+      q: ['Did the cracks appear in the first hours or after a day?', 'Are the cracks only where the surface is exposed to sun and wind?']
+    }
+  }
+};
+function pbT(id) { const L = PB_TEXT[S.lang] || PB_TEXT.ar; return L[id] || PB_TEXT.ar[id]; }
+function pbBody(id) {
+  const p = pbT(id);
+  const list = (title, arr) => '<h3>' + esc(title) + '</h3><ul class="diag">' + arr.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>';
+  return list(t('pbCauses'), p.c) + list(t('pbChecks'), p.k) + list(t('pbQs'), p.q);
 }
 
 // Shift from the pour clock time: official is [08:00, 18:00), anything else is overtime. No time -> null.
@@ -1288,6 +1403,11 @@ async function renderSetDetail(main, setId) {
   html += '<div class="card"><h3>' + t('diagnosis') + '</h3>';
   if (!diags.length) html += '<div class="note">' + t('diagNone') + '</div>';
   else html += '<ul class="diag">' + diags.map(d => '<li>' + t(d) + '</li>').join('') + '</ul>';
+  // v2.14.0: field problem guide, collapsed by default - advisory content only
+  html += '<details style="margin-top:10px"><summary class="btn sec small" style="display:inline-block">' + t('pbOpen') + '</summary>'
+    + '<div class="msg info" style="margin-top:8px">' + t('pbNote') + '</div>'
+    + '<label>' + t('pbPick') + '</label><select id="pbSel">' + PROBLEMS.map(id => '<option value="' + id + '">' + esc(pbT(id).t) + '</option>').join('') + '</select>'
+    + '<div id="pbOut"></div></details>';
   html += '</div>';
   html += '<div class="row-actions noprint"><button class="btn" id="sdReport">' + t('report') + '</button></div>';
   main.innerHTML = html;
@@ -1296,6 +1416,8 @@ async function renderSetDetail(main, setId) {
   $('#sdDel').onclick = async () => { if (await confirmDlg(t('confirmDelete'))) { await deleteSetDeep(set.id); toast(t('deleted')); go('sets'); } };
   $('#sdArc').onclick = async () => { set.archived = !set.archived; set.updated_at = nowIso(); await dbPut('sets', set); toast(t('saved')); renderSetDetail(main, setId); };
   $('#sdReport').onclick = () => reportView(set, mix, specs, ev, diags);
+  const pbSel = $('#pbSel');
+  if (pbSel) { const pbDraw = () => { $('#pbOut').innerHTML = pbBody(pbSel.value); }; pbSel.onchange = pbDraw; pbDraw(); }
   $$('input[data-spec]', main).forEach(inp => {
     inp.onchange = async () => {
       const sp = specs.find(x => x.id === inp.dataset.spec);
@@ -2548,7 +2670,7 @@ function showConflicts(conflicts, stats) {
 }
 
 // ---------- app version + update flow ----------
-const APP_VERSION = 'v2.13.9';
+const APP_VERSION = 'v2.14.0';
 function showUpdateBanner() {
   if (document.getElementById('updBar')) return;
   const ar = S.lang !== 'en', d = document.createElement('div');
