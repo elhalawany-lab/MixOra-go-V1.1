@@ -24,6 +24,8 @@ const PL_AR = {
   plPreview: 'معاينة وطباعة الشيت',
   plPrint: 'طباعة / PDF',
   plSave: 'حفظ',
+  plBadTime: 'وقت غير صحيح',
+  plBadOrder: 'نهاية الصب لازم تكون بعد بدايتها',
   plSaved: 'اتحفظ',
   plDelSheet: 'حذف الصبّة',
   plDelTruck: 'حذف',
@@ -68,6 +70,8 @@ const PL_EN = {
   plPreview: 'Preview and print sheet',
   plPrint: 'Print / PDF',
   plSave: 'Save',
+  plBadTime: 'Invalid time',
+  plBadOrder: 'End of pour must be after its start',
   plSaved: 'Saved',
   plDelSheet: 'Delete pour',
   plDelTruck: 'Delete',
@@ -129,6 +133,34 @@ function plColgroup() {
   return '<colgroup>' + PL_COLS.map(c => '<col style="width:' + (c.w / tot * 100).toFixed(3) + '%">').join('') + '</colgroup>';
 }
 function plNum(v) { return v == null || v === '' ? '' : esc(String(v)); }
+// Times are stored as 24-hour "HH:MM" and printed as 12-hour with ص/م, like the site sheets.
+const PL_TIME_KEYS = ['out', 'in', 'start', 'end'];
+function pl12(v) {
+  const s = String(v == null ? '' : v).trim();
+  const m = s.match(/^(\d{1,2}):(\d{2})/);
+  if (!m) return s;
+  let h = parseInt(m[1], 10);
+  if (h > 23) return s;
+  const mi = m[2], ap = h < 12 ? 'ص' : 'م';
+  h = h % 12; if (h === 0) h = 12;
+  return h + ':' + mi + ' ' + ap;
+}
+// "7:10" + ص/م -> "07:10". Accepts 24-hour typing too; returns null when the value is impossible.
+function plParse12(txt, ap) {
+  let s = String(txt == null ? '' : txt).trim();
+  if (!s) return '';
+  s = s.replace(/[\u0660-\u0669]/g, d => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
+  s = s.replace(/[\u066B.,]/g, ':');
+  const m = s.match(/^(\d{1,2}):?(\d{2})$/);
+  if (!m) return null;
+  let h = parseInt(m[1], 10), mi = parseInt(m[2], 10);
+  if (!(mi >= 0 && mi <= 59)) return null;
+  if (h > 12) { if (h > 23) return null; }
+  else if (h < 1) return null;
+  else if (ap === 'م') h = (h % 12) + 12;
+  else h = h % 12;
+  return String(h).padStart(2, '0') + ':' + String(mi).padStart(2, '0');
+}
 function plQtyTotal(rec) {
   const s = (rec.rows || []).reduce((a, r) => a + (parseFloat(normDigits(r.qty)) || 0), 0);
   return s;
@@ -160,7 +192,7 @@ function plSheetHTML(rec) {
   for (let i = 0; i < n; i++) {
     const row = rows[i] || {};
     h += '<tr class="pl-d"><td class="pl-idx">' + (i + 1) + '</td>'
-      + PL_TRUCK_KEYS.map(k => '<td class="pl-c-' + k + '">' + plNum(row[k]) + '</td>').join('') + '</tr>';
+      + PL_TRUCK_KEYS.map(k => '<td class="pl-c-' + k + '">' + (PL_TIME_KEYS.indexOf(k) >= 0 ? plNum(pl12(row[k])) : plNum(row[k])) + '</td>').join('') + '</tr>';
   }
   // signatures
   h += '<tr class="pl-gap"><td colspan="16"></td></tr>';
@@ -308,13 +340,21 @@ function plTruckForm(rec, idx) {
   const last = idx < 0 && rec.rows.length ? rec.rows[rec.rows.length - 1] : {};
   const val = (k, dflt) => esc(e[k] != null && e[k] !== '' ? e[k] : (dflt != null ? dflt : ''));
   const fld = (k, label, dflt, type) => '<div><label>' + label + '</label><input id="plt-' + k + '"' + (type ? ' type="' + type + '"' : '') + ' value="' + val(k, dflt) + '"></div>';
+  // 12-hour entry: hour:minute typed, ص/م chosen. Stored as 24-hour HH:MM underneath.
+  const tfld = (k, label) => {
+    const cur = String(val(k) || '').trim(), mm = cur.match(/^(\d{1,2}):(\d{2})/);
+    let hh = '', ap = 'ص';
+    if (mm) { let h = parseInt(mm[1], 10); ap = h < 12 ? 'ص' : 'م'; h = h % 12; if (h === 0) h = 12; hh = h + ':' + mm[2]; }
+    return '<div><label>' + label + '</label><div class="pl-time"><input id="plt-' + k + '" inputmode="numeric" autocomplete="off" placeholder="7:10" value="' + esc(hh) + '">'
+      + '<select id="plt-' + k + '-ap"><option value="ص"' + (ap === 'ص' ? ' selected' : '') + '>ص</option><option value="م"' + (ap === 'م' ? ' selected' : '') + '>م</option></select></div></div>';
+  };
   const box = openModal('<h3>' + t('plTruckHead') + ' ' + (idx >= 0 ? idx + 1 : rec.rows.length + 1) + '</h3>'
     + '<div class="grid2">'
     + fld('bon', t('plBon')) + fld('qty', t('plQty'), last.qty)
     + fld('truck', t('plTruckNo')) + fld('driver', t('plDriver'))
     + fld('grade', t('plGrade'), rec.grade) + fld('content', t('plContent'), rec.content)
-    + fld('out', t('plOut'), null, 'time') + fld('in', t('plIn'), null, 'time')
-    + fld('start', t('plStart'), null, 'time') + fld('end', t('plEnd'), null, 'time')
+    + tfld('out', t('plOut')) + tfld('in', t('plIn'))
+    + tfld('start', t('plStart')) + tfld('end', t('plEnd'))
     + fld('slump1', t('plSlump1')) + fld('additives', t('plAdditives'))
     + fld('slump2', t('plSlump2')) + fld('cubes', t('plCubes'), rec.cubes)
     + '</div>' + fld('notes', t('plNotes'))
@@ -323,6 +363,13 @@ function plTruckForm(rec, idx) {
   $('#pltSave', box).onclick = async () => {
     const row = {};
     PL_TRUCK_KEYS.forEach(k => { const el = document.getElementById('plt-' + k); if (el) row[k] = el.value.trim(); });
+    for (const k of PL_TIME_KEYS) {
+      const apEl = document.getElementById('plt-' + k + '-ap');
+      const parsed = plParse12(row[k], apEl ? apEl.value : 'ص');
+      if (parsed === null) { toast(t('plBadTime') + ': ' + t(k === 'out' ? 'plOut' : k === 'in' ? 'plIn' : k === 'start' ? 'plStart' : 'plEnd')); return; }
+      row[k] = parsed;
+    }
+    if (row.start && row.end && row.end <= row.start) { toast(t('plBadOrder')); return; }
     if (idx >= 0) rec.rows[idx] = row; else rec.rows.push(row);
     rec.updated_at = nowIso();
     await dbPut('pourlogs', rec);
