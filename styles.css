@@ -217,7 +217,11 @@ ul.wz{margin:6px 0 12px;padding-inline-start:20px;line-height:1.9;font-size:14px
   .pl-scroll{height:auto !important}
   .pl-scroll{overflow:visible !important}
   .pourlog-doc td{color:#000 !important}
+  .pourlog-doc,.pourlog-doc *{color:#000 !important;-webkit-text-fill-color:#000 !important}
 }
+.pl-time{display:flex;gap:6px;align-items:center;margin-top:4px}
+.pl-time input{flex:1;min-width:0;margin-top:0;text-align:center}
+.pl-time select{width:auto;flex:0 0 auto;margin-top:0;padding:13px 10px}
 .pl-trucks{table-layout:auto}
 .pl-trucks th,.pl-trucks td{padding:6px 4px;font-size:12.5px;white-space:nowrap}
 .pl-trucks .pl-acts{border:0;text-align:end}
