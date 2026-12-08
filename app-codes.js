@@ -54,6 +54,7 @@ function codesCardHtml() {
     html += '<div class="msg warn">' + t('codeLockedNote') + '</div>';
   } else {
     html += '<div class="note">' + t('codeSrc') + ': ' + bdiLtr(c.source) + '</div>'
+      + '<div class="msg warn">' + t('codeRefOnly') + '</div>'
       + '<div class="tbl"><table><thead><tr><th>' + t('codeRule') + '</th><th class="n">' + t('codeLimit') + '</th><th class="n">' + t('codeClause') + '</th></tr></thead><tbody>'
       + c.rules.map(r => '<tr><td>' + esc(r[L] || r.en) + '</td><td class="n">' + bdiLtr(r.limit + ' ' + (r.unit[L] || r.unit.en)) + '</td><td class="n">' + bdiLtr(r.clause) + '</td></tr>').join('')
       + '</tbody></table></div>'
