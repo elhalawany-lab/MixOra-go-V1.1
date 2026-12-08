@@ -112,7 +112,7 @@ function loadSettings() {
 function saveSettings() { localStorage.setItem('mixora-go-settings', JSON.stringify(S)); }
 
 // ---------- i18n ----------
-const APP_VERSION = 'v2.15.1';
+const APP_VERSION = 'v2.16.0';
 function t(k) { return (STR[S.lang] && STR[S.lang][k]) || STR.en[k] || k; }
 
 // ---------- helpers ----------
