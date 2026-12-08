@@ -6,12 +6,12 @@
 'use strict';
 
 // ---------- constants ----------
-const DB_NAME = 'mixora-go', DB_VER = 5; // 5: add plants+moisture stores for v1.1 installs (was 4)
+const DB_NAME = 'mixora-go', DB_VER = 6; // 6: add the pour-log sheet store (v2.15.0); 5: plants+moisture (was 4)
 const KGCM2_PER_MPA = 10.1971621, KN_PER_TON = 9.80665;
 const SYNC_FILE_APP = 'mixora-sync', SYNC_FILE_VER = 1;
 const BACKUP_FILE_APP = 'mixora-backup', BACKUP_FILE_VER = 1;
 const TABLES = ['mixes', 'sets', 'specimens']; // synced with the desktop app
-const LOCAL_TABLES = ['ncrs', 'equipment', 'receiving', 'pours', 'plants', 'moisture']; // phone-local only, never synced
+const LOCAL_TABLES = ['ncrs', 'equipment', 'receiving', 'pours', 'plants', 'moisture', 'pourlogs']; // phone-local only, never synced
 const ECP_DEFAULTS = { singleTestMinRatio: 0.90, movingAvgCount: 3, movingAvgMinRatio: 0.95, outlierRatio: 0.85, minSpecimens: 2 };
 const LEGACY_CID = 'c0';
 const SET_DEFAULTS = {
@@ -112,7 +112,7 @@ function loadSettings() {
 function saveSettings() { localStorage.setItem('mixora-go-settings', JSON.stringify(S)); }
 
 // ---------- i18n ----------
-const APP_VERSION = 'v2.14.1';
+const APP_VERSION = 'v2.15.0';
 function t(k) { return (STR[S.lang] && STR[S.lang][k]) || STR.en[k] || k; }
 
 // ---------- helpers ----------
