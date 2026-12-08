@@ -126,6 +126,9 @@ ul.wz{margin:6px 0 12px;padding-inline-start:20px;line-height:1.9;font-size:14px
   body{background:#fff;padding:0}
   #main{padding:0;max-width:none}
   .card{box-shadow:none;border:none}
+  /* v2.15: the KPI numbers are gradient-clipped on screen (background-clip:text + transparent fill).
+     Print/PDF does not paint that gradient, so the numbers came out blank. Print them solid black. */
+  .kpi .big{background:none !important;-webkit-background-clip:border-box !important;background-clip:border-box !important;color:#000 !important;-webkit-text-fill-color:currentColor !important}
   .report-doc{border:none;border-radius:0;padding:0}
   @page{size:A4;margin:12mm}
   .rep-h,.rep-head{break-after:avoid}
