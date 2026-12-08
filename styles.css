@@ -186,3 +186,40 @@ ul.wz{margin:6px 0 12px;padding-inline-start:20px;line-height:1.9;font-size:14px
 @media screen and (min-width:1500px){
   #main{max-width:1500px;grid-template-columns:repeat(auto-fit,minmax(460px,1fr))}
 }
+
+/* v2.15.0: pour log sheet (سجل الصبات) - the company A4 landscape form.
+   Everything that carries meaning is a black border or black text: the sheet must survive
+   Android Chrome printing with "background graphics" off (see the v2.14.1 KPI note above). */
+.pl-scroll{overflow:auto;-webkit-overflow-scrolling:touch}
+.pourlog-doc{background:#fff;color:#000;direction:rtl;padding:0;font-family:"Segoe UI",Tahoma,Arial,sans-serif}
+.pourlog-doc table.pl-sheet{width:100%;min-width:940px;border-collapse:collapse;table-layout:fixed;background:#fff;color:#000;font-size:9pt;margin:0}
+.pourlog-doc td{border:.6pt solid #000;padding:.7mm .5mm;text-align:center;vertical-align:middle;color:#000;overflow:hidden;word-break:break-word}
+.pourlog-doc .pl-co{font-weight:700;font-size:13.5pt;height:7mm;border:1.1pt solid #000}
+.pourlog-doc .pl-dept{font-weight:700;font-size:9.5pt;height:5.4mm;border:1.1pt solid #000}
+.pourlog-doc .pl-logo{border:1.1pt solid #000;padding:1mm;text-align:center;vertical-align:middle}
+.pourlog-doc .pl-logo img{max-height:12mm;max-width:92%;display:inline-block}
+.pourlog-doc .pl-lab{background:#f0f0f0;font-weight:700;font-size:9pt;height:5.4mm}
+.pourlog-doc .pl-val{font-size:9pt;height:5.4mm}
+.pourlog-doc .pl-th td{background:#f0f0f0;font-weight:700;font-size:8pt;height:11.6mm;line-height:1.3}
+.pourlog-doc .pl-d td{height:6.15mm;font-size:9pt}
+.pourlog-doc .pl-idx{font-size:8.5pt}
+.pourlog-doc .pl-gap td{border:0;height:2.4mm;padding:0}
+.pourlog-doc .pl-sgt td{background:#f0f0f0;font-weight:700;font-size:9pt;height:5.4mm;border:1.1pt solid #000}
+.pourlog-doc .pl-sglc{height:9.5mm;font-size:9pt;text-align:right;padding-right:2mm;vertical-align:middle}
+@media print{
+  body:has(.pourlog-doc) #main,body:has(.pourlog-doc) #topbar,body:has(.pourlog-doc) #bottomnav{display:none !important}
+  body:has(.pourlog-doc) .modal-ov{position:static;display:block;inset:auto;background:none !important;padding:0}
+  body:has(.pourlog-doc) .modal-box{max-height:none !important;overflow:visible !important;box-shadow:none !important;border-radius:0 !important;padding:0 !important;max-width:none !important;width:auto !important;background:#fff !important}
+  .pourlog-doc,.pourlog-doc *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .pourlog-doc table.pl-sheet{min-width:0}
+  .pourlog-doc .noprint,.pourlog-doc .pl-bar{display:none !important}
+  .pourlog-doc{transform:none !important;width:100% !important}
+  .pl-scroll{height:auto !important}
+  .pl-scroll{overflow:visible !important}
+  .pourlog-doc td{color:#000 !important}
+}
+.pl-trucks{table-layout:auto}
+.pl-trucks th,.pl-trucks td{padding:6px 4px;font-size:12.5px;white-space:nowrap}
+.pl-trucks .pl-acts{border:0;text-align:end}
+.pl-trucks .pl-acts-in{display:flex;gap:4px;justify-content:flex-end}
+.pl-trucks .pl-acts .btn{min-height:34px;padding:6px 10px}
