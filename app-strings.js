@@ -3,6 +3,11 @@
 'use strict';
 const STR = {
   ar: {
+    codeTitle: 'كود التقييم', codeLbl: 'الكود المطبّق على القبول', codeLocked: 'نص الكود لسه مش محمّل',
+    codeLockedNote: 'الكود ده لسه مش متنفذ: مفيش قواعد بتتطبق منه، ومفيش أرقام بتتكتب من غير نص الكود.',
+    codeSrc: 'المصدر', codeRule: 'القاعدة', codeLimit: 'الحد', codeClause: 'البند',
+    codeNotDone: 'اللي مش مذكور فوق (تحويل الأسطوانة، المقاومة المستهدفة، هامش الأمان) لسه مش متنفذ لحد ما يوصل نص الكود.',
+    codeAccLine: 'الكود', codeYourValues: 'قيمك أنت (مُدخلة بواسطتك، غير معتمدة)',
     home: 'الرئيسية', sets: 'المكعبات', mixes: 'الخلطات', calc: 'الحاسبة', predict: 'التوقع', more: 'المزيد',
     dueToday: 'مستحق الكسر اليوم', upcoming: 'قادم قريبًا', totalSets: 'التواريخ', tested: 'كسر مُدخل', avg28: 'متوسط 28 يوم',
     newSet: 'تاريخ جديد', newMix: 'خلطة جديدة', save: 'حفظ', cancel: 'إلغاء', del: 'حذف', edit: 'تعديل',
@@ -197,6 +202,11 @@ const STR = {
     estBadge: 'تقديري'
   },
   en: {
+    codeTitle: 'Assessment code', codeLbl: 'Code applied to acceptance', codeLocked: 'code text not loaded yet',
+    codeLockedNote: 'This code is not implemented yet: no rules are applied from it, and no numbers are entered without its text.',
+    codeSrc: 'Source', codeRule: 'Rule', codeLimit: 'Limit', codeClause: 'Clause',
+    codeNotDone: 'What is not listed above (cylinder conversion, target strength, safety margin) is not implemented until the code text arrives.',
+    codeAccLine: 'Code', codeYourValues: 'Your values (entered by you, unverified)',
     home: 'Home', sets: 'Cubes', mixes: 'Mixes', calc: 'Calculator', predict: 'Prediction', more: 'More',
     dueToday: 'Due for crushing today', upcoming: 'Coming soon', totalSets: 'Sets', tested: 'Results entered', avg28: '28-day average',
     newSet: 'New set', newMix: 'New mix', save: 'Save', cancel: 'Cancel', del: 'Delete', edit: 'Edit',
