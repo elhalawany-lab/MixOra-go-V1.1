@@ -110,7 +110,7 @@ async function renderSetDetail(main, setId) {
   const badge = statusBadge(ev);
   let html = '<div class="row-actions noprint" style="margin:0 0 12px"><button class="btn sec small" id="sdBack">‹ ' + t('back') + '</button>'
     + '<button class="btn sec small" id="sdEdit">' + t('edit') + '</button><button class="btn sec small" id="sdArc">' + t(set.archived ? 'unarchive' : 'archive') + '</button><button class="btn danger small" id="sdDel">' + t('del') + '</button></div>';
-  html += '<div class="card"><h2>' + bdiAr(set.label) + ' ' + badge + '</h2><div class="note" style="margin-bottom:6px">' + verifNote() + '</div><div class="note" style="margin-bottom:6px">' + t('evalPrelim') + '<br>' + t('codeAccLine') + ': ' + esc(codeRef()) + '</div><div class="note">'
+  html += '<div class="card"><h2>' + bdiAr(set.label) + ' ' + badge + '</h2><div class="note" style="margin-bottom:6px">' + verifNote() + '</div><div class="note" style="margin-bottom:6px">' + t('evalPrelim') + '<br>' + t('codeRefNote') + ': ' + esc(codeRef()) + ' · ' + t('codeNotApplied') + '</div><div class="note">'
     + bdiLtr(set.date) + ' · ' + bdiAr(mix ? mix.name : '-') + (g ? ' (' + fmtStrength(g) + ' ' + strengthUnitLabel() + ')' : '')
     + (set.project ? ' · ' + bdiAr(set.project) : '') + (set.notes ? '<br>' + bdiAr(set.notes) : '')
     + (freshLine(set) ? '<br>' + freshLine(set) : '') + '</div></div>';
@@ -269,7 +269,7 @@ async function reportView(set, mix, specs, ev, diags) {
     + (ev.findings.length ? summarizeFindings(ev.findings).join(' · ') : (ev.tested ? (ev.limits && !ev.limits.userSet ? t('passDefault') : t('passP')) + ' (' + verifLabel() + ')' : t('pending')));
   const lim = ev.limits;
   const limCells = lim ? [[t('rpLimSingle'), '>= ' + fmtStrength(lim.singleMin)], [t('rpLimAvg') + ' (' + lim.avgCount + ' ' + t('rpSamples') + ')', '>= ' + fmtStrength(lim.avgMin)], [t('rpLimOut'), '>= ' + fmtStrength(lim.outlierMin)]] : null;
-  const limNote = lim ? t('limitsApplied') + ' - ' + strengthUnitLabel() + '. ' + (lim.userSet ? t('limitsSrcUser') : t('limitsSrcDefault')) + (S.clauseRef ? ' - ' + clauseLabel(S.clauseRef) + (clauseIsC88(S.clauseRef) ? '. ' + t('c88Partial') : '') : '') + ' · ' + t('codeAccLine') + ': ' + codeRef() : '';
+  const limNote = lim ? t('limitsApplied') + ' - ' + strengthUnitLabel() + '. ' + (lim.userSet ? t('limitsSrcUser') : t('limitsSrcDefault')) + (S.clauseRef ? ' - ' + clauseLabel(S.clauseRef) + (clauseIsC88(S.clauseRef) ? '. ' + t('c88Partial') : '') : '') + ' · ' + t('codeRefNote') + ': ' + codeRef() + ' (' + t('codeNotApplied') + ')' : '';
   const limTbl = lim ? '<div class="tbl"><table class="rep-lim"><thead><tr>' + limCells.map(c => '<th class="n">' + esc(c[0]) + '</th>').join('') + '</tr></thead><tbody><tr>' + limCells.map(c => '<td class="n">' + bdiLtr(c[1]) + '</td>').join('') + '</tr></tbody></table></div><div class="rep-note">' + esc(limNote) + '</div>' : '';
   const belowLine = ev.status === 'fail' ? t('rpBelow') : '';
   const autoDiag = diags.length ? diags.map(d => t(d)).join(' · ') : t('diagNone');
