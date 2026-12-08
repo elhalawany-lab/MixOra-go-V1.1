@@ -102,6 +102,7 @@ async function renderMore(main) {
     + (S.sig ? '<button class="btn danger small" id="sigClear">' + t('sigClear') + '</button>' : '')
     + '<input type="file" id="sigFile" accept="image/*" style="display:none"></div>'
     + '<label>' + t('sigSlotT') + '</label><select id="sigSlot">' + [t('rpSigQC'), t('rpSigLab'), t('rpSigPM')].map((lb, i) => '<option value="' + i + '"' + (i === sigSlotIdx() ? ' selected' : '') + '>' + esc(lb) + '</option>').join('') + '</select>'
+    + codesCardHtml()
     + '<h3>' + t('ecpTitle') + ' <span class="badge warn">' + t('unverified') + '</span></h3><div class="msg warn">' + t('ecpNote') + '</div>'
     + '<label>' + t('presetLbl') + '</label><select id="ecPreset"><option value="c88"' + (ecpPreset() === 'c88' ? ' selected' : '') + '>' + t('presetC88') + '</option><option value="default"' + (ecpPreset() === 'default' ? ' selected' : '') + '>' + t('presetDef') + '</option><option value="custom"' + (ecpPreset() === 'custom' ? ' selected' : '') + '>' + t('presetCustom') + '</option></select>'
     + (S.clauseRef ? '<div class="note">' + t('c88Ref') + ': ' + bdiLtr(clauseLabel(S.clauseRef)) + (clauseIsC88(S.clauseRef) ? '<br>' + esc(t('c88Partial')) : '') + '</div>' : '')
@@ -249,6 +250,11 @@ async function renderMore(main) {
       + '<div class="row-actions"><button class="btn" id="vgOk">' + t('verifyBtn') + '</button><button class="btn sec" id="vgNo">' + t('cancel') + '</button></div>');
     $('#vgNo', vb).onclick = closeModal;
     $('#vgOk', vb).onclick = () => { S.verification = 'verified'; S.verificationAt = nowIso(); S.verificationNote = $('#vgNote', vb).value.trim(); saveSettings(); closeModal(); toast(t('saved')); render(); };
+  };
+  $('#codeSel').onchange = e => {
+    const id = e.target.value, c = CODE_TABLE[id];
+    if (!c || !c.loaded) { toast(t('codeLocked')); render(); return; }
+    S.codeId = id; saveSettings(); toast(t('saved')); render();
   };
   $('#ecPreset').onchange = e => {
     const v = e.target.value;
