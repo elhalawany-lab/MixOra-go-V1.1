@@ -287,7 +287,9 @@ function mixVolumeCheck(mix, sg, airL) {
   if (!parts.length) return null;
   const total = parts.reduce((a, p) => a + p.vol, 0);
   const air = (airL != null && isFinite(airL)) ? airL : 0;
-  return { parts, total, air, totalWithAir: total + air, diff: 1000 - total - air, ok: Math.abs(1000 - total - air) <= 10 };
+  // v2.17.4: التسامح ±١٠ لتر على القيمة المقربة (اللي بتتعرض للمستخدم) — عشان ١٠١٠ ما تطلعش «مراجعة» وهي على الحد بالظبط
+  const shown = Math.round(total + air);
+  return { parts, total, air, totalWithAir: total + air, shown, diff: 1000 - total - air, ok: Math.abs(1000 - shown) <= 10 };
 }
 
 // v2.14.0: field problem guide. Advisory content only - no doses, no mix changes, no verdicts.
