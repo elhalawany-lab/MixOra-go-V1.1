@@ -12,7 +12,15 @@ async function renderMixes(main) {
     const v28 = specs.filter(sp => setIds.includes(sp.set_id) && sp.age_days === 28 && sp.strength_mpa != null).map(sp => sp.strength_mpa);
     html += '<div class="list-item"><div class="li-main"><div class="li-title">' + bdiAr(m.name) + (g ? ' <span class="badge info">' + bdiLtr(fmtNum(g, 1)) + ' MPa</span>' : '') + '</div>'
       + '<div class="li-sub">w/c ' + esc(m.wc || '-') + ' · ' + esc(m.cement_kg || '-') + ' kg'
-      + (() => { const vc = mixVolumeCheck(m, S.matSG); return vc ? ' · ' + t('volCheck') + ' <bdi dir="ltr">' + fmtNum(vc.totalWithAir, 0) + ' L</bdi> <span class="badge ' + (vc.ok ? 'ok' : 'warn') + '">' + t(vc.ok ? 'volOk' : 'volBad') + '</span>' : ''; })()
+      + (() => {
+          const L2 = (a2, e2) => (S.lang === 'en' ? e2 : a2);
+          const vc = mixVolumeCheck(m, S.matSG);
+          const iss = mixIssues(m, mixes), all = iss.stop.concat(iss.warn);
+          let s2 = vc ? ' · ' + t('volCheck') + ' <bdi dir="ltr">' + fmtNum(vc.shown != null ? vc.shown : vc.totalWithAir, 0) + ' L</bdi>' : '';
+          if (all.length) s2 += ' <span class="badge warn">' + esc(t('volBad') + ': ' + all[0].short + (all.length > 1 ? ' +' + (all.length - 1) + ' ' + L2('تاني', 'more') : '')) + '</span>';
+          else if (vc) s2 += ' <span class="badge ok">' + t('volOk') + '</span>';
+          return s2;
+        })()
       + (m.gravel1_kg != null || m.gravel2_kg != null ? ' · سن1 ' + esc(m.gravel1_kg ?? 0) + ' + سن2 ' + esc(m.gravel2_kg ?? 0) : '')
       + (v28.length ? ' · 28d ' + bdiLtr(fmtStrength(avg(v28)) + ' ' + strengthUnitLabel()) + ' (' + v28.length + ')' : '') + '</div>'
       + '<div class="row-actions"><button class="btn sec small" data-edit="' + m.id + '">' + t('edit') + '</button><button class="btn danger small" data-del="' + m.id + '">' + t('del') + '</button></div></div></div>';
@@ -32,61 +40,66 @@ function mixWc(cemR, watR, extR) {
   const e = extR && extR.ok ? extR.value : 0;
   return (c != null && c > 0 && w != null) ? Math.round(((w + e) / c) * 10000) / 10000 : null;
 }
-// v2.17.1: فحص قبل الحفظ. بينبه ومش بيصلح أرقام، ومبيمنعش الحفظ غير لما الرقم مستحيل منطقيًا.
-// مفيش حدود كود مخترعة هنا: الحدود الوحيدة هي استحالة منطقية (صفر/سالب/مفيش ركام)
+// v2.17.4: فحص قبل الحفظ — كل سبب ليه شكل قصير للقايمة ونص كامل للصندوق.
+// مفيش حدود كود مخترعة هنا: الحدود الوحيدة استحالة منطقية (صفر/سالب/مفيش ركام)
 // أو مقارنة بخلطات المستخدم المحفوظة نفسها، ومكتوب في التنبيه إنها مقارنة مش حد كود.
-async function mixChecks(rec) {
+function mixIssues(rec, mixes) {
   const L = (a2, e2) => (S.lang === 'en' ? e2 : a2);
   const stop = [], warn = [];
+  const push = (arr, short, full) => arr.push({ short: short, full: full });
   const num = v => (v == null || v === '' || !isFinite(Number(v))) ? null : Number(v);
   const c = num(rec.cement_kg), w = num(rec.water_l), we = num(rec.water_ext_l) || 0;
   const sand = num(rec.sand_kg), g1 = num(rec.gravel1_kg) || 0, g2 = num(rec.gravel2_kg) || 0;
-  const negs = [['الأسمنت', 'cement', c], ['المية', 'water', w], ['الرمل', 'sand', sand], ['سن ١', 'stone 1', num(rec.gravel1_kg)], ['سن ٢', 'stone 2', num(rec.gravel2_kg)], ['المضاف', 'admixture', num(rec.admixture_ml)]].filter(x => x[2] != null && x[2] < 0);
-  if (negs.length) stop.push(L('في أرقام بالسالب: ', 'Negative numbers: ') + negs.map(x => L(x[0], x[1])).join(L('، ', ', ')) + '.');
-  if (c == null || c <= 0) stop.push(L('مفيش أسمنت في الخلطة — من غير أسمنت دي مش خلطة.', 'No cement in the mix - without cement this is not a mix.'));
-  if ((w == null || w <= 0) && we <= 0) stop.push(L('مفيش مية خلط ولا مية خارجية.', 'No mixing water and no external water.'));
-  if ((sand == null || sand <= 0) && g1 <= 0 && g2 <= 0) stop.push(L('مفيش ركام خالص — الرمل والسن كلهم صفر.', 'No aggregate at all - sand and stone are all zero.'));
   const grade = num(rec.grade);
-  if (grade == null || grade <= 0) stop.push(L('الرتبة المستهدفة فاضية أو صفر.', 'The target grade is empty or zero.'));
-  // مجموع الحجوم المطلقة مقابل ١٠٠٠ لتر — نفس الحساب اللي في الإعدادات
+  const negs = [['الأسمنت', 'cement', c], ['المية', 'water', w], ['الرمل', 'sand', sand], ['سن ١', 'stone 1', num(rec.gravel1_kg)], ['سن ٢', 'stone 2', num(rec.gravel2_kg)], ['المضاف', 'admixture', num(rec.admixture_ml)]].filter(x => x[2] != null && x[2] < 0);
+  if (negs.length) push(stop, L('أرقام بالسالب', 'negative numbers'), L('في أرقام بالسالب: ', 'Negative numbers: ') + negs.map(x => L(x[0], x[1])).join(L('، ', ', ')) + '.');
+  if (c == null || c <= 0) push(stop, L('مفيش أسمنت', 'no cement'), L('مفيش أسمنت في الخلطة — من غير أسمنت دي مش خلطة.', 'No cement in the mix - without cement this is not a mix.'));
+  if ((w == null || w <= 0) && we <= 0) push(stop, L('مفيش مية', 'no water'), L('مفيش مية خلط ولا مية خارجية.', 'No mixing water and no external water.'));
+  if ((sand == null || sand <= 0) && g1 <= 0 && g2 <= 0) push(stop, L('مفيش ركام', 'no aggregate'), L('مفيش ركام خالص — الرمل والسن كلهم صفر.', 'No aggregate at all - sand and stone are all zero.'));
+  if (grade == null || grade <= 0) push(stop, L('الرتبة صفر', 'grade zero'), L('الرتبة المستهدفة فاضية أو صفر.', 'The target grade is empty or zero.'));
   try {
     const vc = mixVolumeCheck(rec, S.matSG);
     if (vc && !vc.ok) {
-      const d = Math.round(vc.totalWithAir - 1000);
-      warn.push(L('مجموع حجوم المكونات ' + fmtNum(vc.totalWithAir, 0) + ' لتر بدل ١٠٠٠ لتر (فرق ' + (d > 0 ? '+' : '') + d + ' لتر). يا كمية غلط، يا الكثافات النوعية في الإعدادات مش مضبوطة.',
-        'The absolute volume of the ingredients is ' + fmtNum(vc.totalWithAir, 0) + ' L instead of 1000 L (' + (d > 0 ? '+' : '') + d + ' L). Either a quantity is wrong or the specific gravities in settings are off.'));
+      const sh = (vc.shown != null) ? vc.shown : Math.round(vc.totalWithAir), d = sh - 1000;
+      push(warn, L('حجم الخلطة ' + fmtNum(sh, 0) + ' لتر (' + (d > 0 ? '+' : '') + d + ' عن ١٠٠٠)', 'mix volume ' + fmtNum(sh, 0) + ' L (' + (d > 0 ? '+' : '') + d + ')'),
+        L('مجموع حجوم المكونات ' + fmtNum(sh, 0) + ' لتر بدل ١٠٠٠ لتر (فرق ' + (d > 0 ? '+' : '') + d + ' لتر، والتسامح ±١٠ لتر). يا كمية غلط، يا الكثافات النوعية في الإعدادات مش مضبوطة.',
+          'The absolute volume of the ingredients is ' + fmtNum(sh, 0) + ' L instead of 1000 L (' + (d > 0 ? '+' : '') + d + ' L, tolerance +/-10 L). Either a quantity is wrong or the specific gravities in settings are off.'));
     }
   } catch (e) {}
-  // مقارنة بخلطات المستخدم المحفوظة — مش حد كود
-  let mixes = [];
-  try { mixes = await dbAll('mixes'); } catch (e) {}
-  mixes = (mixes || []).filter(m => m && m.id !== rec.id && num(m.cement_kg) > 0);
-  const wcs = mixes.map(m => (num(m.water_l) != null) ? (num(m.water_l) + (num(m.water_ext_l) || 0)) / num(m.cement_kg) : null).filter(x => x != null && isFinite(x) && x > 0);
-  const cems = mixes.map(m => num(m.cement_kg)).filter(x => x > 0);
+  const list = (mixes || []).filter(m => m && m.id !== rec.id && num(m.cement_kg) > 0);
+  const wcs = list.map(m => (num(m.water_l) != null) ? (num(m.water_l) + (num(m.water_ext_l) || 0)) / num(m.cement_kg) : null).filter(x => x != null && isFinite(x) && x > 0);
+  const cems = list.map(m => num(m.cement_kg)).filter(x => x > 0);
   if (rec.wc != null && wcs.length >= 3) {
     const mx = Math.max.apply(null, wcs), mn = Math.min.apply(null, wcs);
     if (rec.wc > mx * 1.15 || rec.wc < mn * 0.85) {
-      warn.push(L('م/أ ' + fmtNum(rec.wc, 2) + ' بره مدى خلطاتك المحفوظة (' + fmtNum(mn, 2) + ' إلى ' + fmtNum(mx, 2) + '). ده مقارنة بخلطاتك، مش حد من الكود.',
-        'w/c ' + fmtNum(rec.wc, 2) + ' is outside the range of your saved mixes (' + fmtNum(mn, 2) + ' to ' + fmtNum(mx, 2) + '). This is a comparison with your own mixes, not a code limit.'));
+      push(warn, L('م/أ ' + fmtNum(rec.wc, 2) + ' بره مدى خلطاتك (' + fmtNum(mn, 2) + '–' + fmtNum(mx, 2) + ')', 'w/c ' + fmtNum(rec.wc, 2) + ' outside your range (' + fmtNum(mn, 2) + '-' + fmtNum(mx, 2) + ')'),
+        L('م/أ ' + fmtNum(rec.wc, 2) + ' بره مدى خلطاتك المحفوظة (' + fmtNum(mn, 2) + ' إلى ' + fmtNum(mx, 2) + '). ده مقارنة بخلطاتك، مش حد من الكود.',
+          'w/c ' + fmtNum(rec.wc, 2) + ' is outside the range of your saved mixes (' + fmtNum(mn, 2) + ' to ' + fmtNum(mx, 2) + '). This is a comparison with your own mixes, not a code limit.'));
     }
   }
   if (c != null && cems.length >= 3) {
     const mxC = Math.max.apply(null, cems), mnC = Math.min.apply(null, cems);
     if (c > mxC * 1.5 || c < mnC * 0.5) {
-      warn.push(L('الأسمنت ' + fmtNum(c, 0) + ' كجم/م³ بعيد عن خلطاتك المحفوظة (' + fmtNum(mnC, 0) + ' إلى ' + fmtNum(mxC, 0) + '). مقارنة بخلطاتك، مش حد من الكود.',
-        'Cement ' + fmtNum(c, 0) + ' kg/m³ is far from your saved mixes (' + fmtNum(mnC, 0) + ' to ' + fmtNum(mxC, 0) + '). A comparison with your own mixes, not a code limit.'));
+      push(warn, L('أسمنت ' + fmtNum(c, 0) + ' كجم بعيد عن خلطاتك', 'cement ' + fmtNum(c, 0) + ' kg far from your mixes'),
+        L('الأسمنت ' + fmtNum(c, 0) + ' كجم/م³ بعيد عن خلطاتك المحفوظة (' + fmtNum(mnC, 0) + ' إلى ' + fmtNum(mxC, 0) + '). مقارنة بخلطاتك، مش حد من الكود.',
+          'Cement ' + fmtNum(c, 0) + ' kg/m³ is far from your saved mixes (' + fmtNum(mnC, 0) + ' to ' + fmtNum(mxC, 0) + '). A comparison with your own mixes, not a code limit.'));
     }
   }
-  // الاسم مقابل الرتبة: اسم زي 350/425 معناه ٣٥٠ كجم/سم²
   const nm = String(rec.name || '').match(/^\s*(\d{2,4})\s*\//);
   if (nm && grade > 0) {
     const nKg = Number(nm[1]), gKg = grade * KGCM2_PER_MPA;
     if (nKg >= 100 && Math.abs(nKg - gKg) / gKg > 0.1) {
-      warn.push(L('اسم الخلطة بيقول ' + fmtNum(nKg, 0) + ' كجم/سم² والرتبة المدخلة ' + fmtNum(grade, 1) + ' ميجا (' + fmtNum(gKg, 0) + ' كجم/سم²). واحد فيهم غلط.',
-        'The mix name says ' + fmtNum(nKg, 0) + ' kg/cm² but the entered grade is ' + fmtNum(grade, 1) + ' MPa (' + fmtNum(gKg, 0) + ' kg/cm²). One of them is wrong.'));
+      push(warn, L('الاسم ' + fmtNum(nKg, 0) + ' والرتبة ' + fmtNum(gKg, 0), 'name ' + fmtNum(nKg, 0) + ' vs grade ' + fmtNum(gKg, 0)),
+        L('اسم الخلطة بيقول ' + fmtNum(nKg, 0) + ' كجم/سم² والرتبة المدخلة ' + fmtNum(grade, 1) + ' ميجا (' + fmtNum(gKg, 0) + ' كجم/سم²). واحد فيهم غلط.',
+          'The mix name says ' + fmtNum(nKg, 0) + ' kg/cm² but the entered grade is ' + fmtNum(grade, 1) + ' MPa (' + fmtNum(gKg, 0) + ' kg/cm²). One of them is wrong.'));
     }
   }
-  return { stop, warn };
+  return { stop: stop, warn: warn };
+}
+async function mixChecks(rec) {
+  let mixes = [];
+  try { mixes = await dbAll('mixes'); } catch (e) {}
+  return mixIssues(rec, mixes);
 }
 function showMixChecks(box, chk, onGo) {
   const L = (a2, e2) => (S.lang === 'en' ? e2 : a2);
@@ -95,8 +108,9 @@ function showMixChecks(box, chk, onGo) {
   el.id = 'mfChk';
   el.className = 'msg ' + (chk.stop.length ? 'warn' : 'info');
   el.style.marginTop = '10px';
+  const all = chk.stop.concat(chk.warn);
   let h = '<b>' + L(chk.stop.length ? 'مش هينفع نحفظ كده:' : 'قبل ما نحفظ، بص على ده:', chk.stop.length ? 'Cannot save like this:' : 'Before saving, check this:') + '</b><ul style="margin:6px 0 0;padding-inline-start:18px">';
-  chk.stop.concat(chk.warn).forEach(x => { h += '<li style="margin:4px 0">' + esc(x) + '</li>'; });
+  all.forEach(x => { h += '<li style="margin:4px 0">' + esc(x.full) + '</li>'; });
   h += '</ul><div class="row-actions" style="margin-top:8px">'
     + (chk.stop.length ? '' : '<button class="btn small" id="mfChkGo" type="button">' + L('كمّل واحفظ', 'Save anyway') + '</button>')
     + '<button class="btn sec small" id="mfChkBack" type="button">' + L(chk.stop.length ? 'رجوع أعدّل' : 'رجوع أعدّل الأول', 'Go back and edit') + '</button></div>';
