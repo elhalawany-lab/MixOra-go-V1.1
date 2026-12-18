@@ -216,8 +216,17 @@ async function forceUpdate() {
     if (!navigator.onLine) { done(ar ? 'مفيش إنترنت دلوقتي' : 'You are offline'); return; }
     let reg = null;
     if ('serviceWorker' in navigator) { try { reg = await navigator.serviceWorker.getRegistration(); if (reg) await reg.update(); } catch (e) {} }
-    let live = null;
-    try { const tx = await (await fetch('app.js?nocache=' + Date.now(), { cache: 'no-store' })).text(); const m = tx.match(/APP_VERSION = '([^']+)'/); live = m && m[1]; } catch (e) {}
+    let live = null, got = false;
+    try { const tx = await (await fetch('app.js?nocache=' + Date.now(), { cache: 'no-store' })).text(); const m = tx.match(/APP_VERSION = '([^']+)'/); live = m && m[1]; got = !!live; } catch (e) {}
+    // v2.17.2: على نسخة محلية (localhost أو ملف) الفحص بيقارن بملفات الجهاز نفسه، مش بأي سيرفر — فالكلام لازم يقول كده
+    const localRun = location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+    if (localRun) {
+      done(ar ? ('أنت على ' + APP_VERSION + ' — الفحص ده بيقارن بملفات النسخة اللي عندك على الجهاز بس، ومابيشوفش فولدر درايف. أي نسخة أحدث بتنزّل من الفولدر وتتحط مكان مجلد app.')
+              : ('You are on ' + APP_VERSION + ' - this check only compares the files on this device; it does not look at the Drive folder. A newer build is downloaded from the folder and copied over the app folder.'));
+      return;
+    }
+    // v2.17.3: لو مقدرناش نقرأ رقم النسخة من السيرفر، منقولش «أنت على آخر نسخة» — بنقول إننا مش عارفين نتأكد
+    if (!got) { done(ar ? 'مش عارف أتأكد من النت دلوقتي — جرّب تاني' : 'Could not check online right now - try again'); return; }
     const newer = live && live !== APP_VERSION;
     if (!newer && !(reg && (reg.installing || reg.waiting))) { done((ar ? 'أنت على آخر نسخة ' : 'You are on the latest version ') + APP_VERSION); return; }
     toast(ar ? 'لقيت نسخة جديدة، بحدّث...' : 'New version found, updating...');
