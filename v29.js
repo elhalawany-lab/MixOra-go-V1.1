@@ -216,7 +216,13 @@
       await dbPut('specimens', sp);
       log.push({ set: d.sid, mix: m.name, mix_id: m.id, kg: d.kg, mpa: mpa });
     }
-    if (missing.length) { console.warn('avg sets: mix missing', missing); return; }
+    if (missing.length) {
+      /* v2.17.6: الخلطات المرجعية دي مش موجودة عند كل مستخدم، ومكانش ليها داعي تحذير في الكونسول كل فتحة.
+         بنسجّل اللي اتعمل وبنقفل الخطوة من غير ضجة. */
+      localStorage.setItem(LOG, JSON.stringify(log));
+      localStorage.setItem(KEY, '1');
+      return;
+    }
     localStorage.setItem(LOG, JSON.stringify(log));
     localStorage.setItem(KEY, '1');
   }
