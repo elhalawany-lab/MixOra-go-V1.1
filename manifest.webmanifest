@@ -1,9 +1,10 @@
 {
+  "id": "/MixOra-go-V1.1/app",
   "name": "MixOra CMD",
   "short_name": "MixOra CMD",
   "description": "Concrete cube QC - offline mobile companion",
-  "start_url": "./",
-  "scope": "./",
+  "start_url": "/MixOra-go-V1.1/index.html",
+  "scope": "/MixOra-go-V1.1/",
   "display": "standalone",
   "orientation": "portrait",
   "dir": "rtl",
